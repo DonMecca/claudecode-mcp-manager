@@ -7,11 +7,24 @@ import (
 	"path/filepath"
 )
 
-// Config represents the Claude Code settings.local.json structure
+// Config represents the Claude Code ~/.claude.json structure
 type Config struct {
-	Permissions             *Permissions `json:"permissions,omitempty"`
-	EnableAllProjectMcpServers bool      `json:"enableAllProjectMcpServers,omitempty"`
-	EnabledMcpServers       []string     `json:"enabledMcpjsonServers,omitempty"`
+	Permissions             *Permissions          `json:"permissions,omitempty"`
+	EnableAllProjectMcpServers bool               `json:"enableAllProjectMcpServers,omitempty"`
+	EnabledMcpServers       []string              `json:"enabledMcpjsonServers,omitempty"`
+	McpServers              map[string]*McpServer `json:"mcpServers,omitempty"`
+	// Our custom field to track disabled servers (for re-enabling later)
+	DisabledMcpServers      map[string]*McpServer `json:"_mcpManagerDisabledServers,omitempty"`
+	// Other fields are preserved but not used by this tool
+	RawData                 map[string]interface{} `json:"-"`
+}
+
+// McpServer represents an individual MCP server configuration
+type McpServer struct {
+	Type    string            `json:"type"`
+	Command string            `json:"command"`
+	Args    []string          `json:"args"`
+	Env     map[string]string `json:"env,omitempty"`
 }
 
 // Permissions represents the permissions section of the config
@@ -20,27 +33,21 @@ type Permissions struct {
 	Deny  []string `json:"deny,omitempty"`
 }
 
-// GetConfigPath returns the path to settings.local.json based on profile
-// Checks CLAUDE_CONFIG_DIR env var first, defaults to ~/.claude
+// GetConfigPath returns the path to .claude.json (user-scoped MCP config)
+// NOTE: This is different from settings.local.json!
+// - ~/.claude.json contains mcpServers (user-scoped servers)
+// - ~/.claude/settings.local.json contains enabledMcpjsonServers (project server control)
 func GetConfigPath() (string, error) {
-	configDir := os.Getenv("CLAUDE_CONFIG_DIR")
-	if configDir == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", fmt.Errorf("failed to get home directory: %w", err)
-		}
-		configDir = filepath.Join(home, ".claude")
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("failed to get home directory: %w", err)
 	}
 
-	// Ensure config directory exists
-	if err := os.MkdirAll(configDir, 0755); err != nil {
-		return "", fmt.Errorf("failed to create config directory: %w", err)
-	}
-
-	return filepath.Join(configDir, "settings.local.json"), nil
+	// User-scoped MCP servers are in ~/.claude.json (NOT in profile-specific dir)
+	return filepath.Join(home, ".claude.json"), nil
 }
 
-// ReadConfig reads and parses the settings.local.json file
+// ReadConfig reads and parses the ~/.claude.json file
 func ReadConfig() (*Config, error) {
 	configPath, err := GetConfigPath()
 	if err != nil {
@@ -51,6 +58,8 @@ func ReadConfig() (*Config, error) {
 	if _, err := os.Stat(configPath); os.IsNotExist(err) {
 		return &Config{
 			EnabledMcpServers: []string{},
+			McpServers:        make(map[string]*McpServer),
+			RawData:           make(map[string]interface{}),
 		}, nil
 	}
 
@@ -59,14 +68,30 @@ func ReadConfig() (*Config, error) {
 		return nil, fmt.Errorf("failed to read config file: %w", err)
 	}
 
-	var config Config
-	if err := json.Unmarshal(data, &config); err != nil {
+	// First, unmarshal into raw map to preserve all fields
+	var rawData map[string]interface{}
+	if err := json.Unmarshal(data, &rawData); err != nil {
 		return nil, fmt.Errorf("failed to parse config JSON: %w", err)
 	}
 
-	// Ensure EnabledMcpServers is initialized
+	// Then unmarshal into our struct
+	var config Config
+	if err := json.Unmarshal(data, &config); err != nil {
+		return nil, fmt.Errorf("failed to parse config structure: %w", err)
+	}
+
+	// Store raw data for preservation
+	config.RawData = rawData
+
+	// Ensure maps/slices are initialized
 	if config.EnabledMcpServers == nil {
 		config.EnabledMcpServers = []string{}
+	}
+	if config.McpServers == nil {
+		config.McpServers = make(map[string]*McpServer)
+	}
+	if config.DisabledMcpServers == nil {
+		config.DisabledMcpServers = make(map[string]*McpServer)
 	}
 
 	return &config, nil
@@ -80,8 +105,29 @@ func WriteConfig(config *Config) error {
 		return err
 	}
 
+	// Start with rawData to preserve all fields
+	output := config.RawData
+	if output == nil {
+		output = make(map[string]interface{})
+	}
+
+	// Update only the fields we manage
+	if config.McpServers != nil {
+		output["mcpServers"] = config.McpServers
+	}
+	if config.DisabledMcpServers != nil && len(config.DisabledMcpServers) > 0 {
+		output["_mcpManagerDisabledServers"] = config.DisabledMcpServers
+	}
+	if config.EnabledMcpServers != nil {
+		output["enabledMcpjsonServers"] = config.EnabledMcpServers
+	}
+	if config.Permissions != nil {
+		output["permissions"] = config.Permissions
+	}
+	output["enableAllProjectMcpServers"] = config.EnableAllProjectMcpServers
+
 	// Marshal with indentation for readability
-	data, err := json.MarshalIndent(config, "", "  ")
+	data, err := json.MarshalIndent(output, "", "  ")
 	if err != nil {
 		return fmt.Errorf("failed to marshal config: %w", err)
 	}
@@ -117,35 +163,61 @@ func (c *Config) SetEnabledServers(servers []string) {
 	c.EnabledMcpServers = servers
 }
 
-// IsServerEnabled checks if a server is in the enabled list
+// IsServerEnabled checks if a server exists in mcpServers (user-scoped config)
 func (c *Config) IsServerEnabled(serverName string) bool {
-	for _, name := range c.EnabledMcpServers {
-		if name == serverName {
+	if c.McpServers == nil {
+		return false
+	}
+	_, exists := c.McpServers[serverName]
+	return exists
+}
+
+// EnableServer moves a server from disabled list back to mcpServers
+func (c *Config) EnableServer(serverName string) bool {
+	// If already enabled, nothing to do
+	if c.IsServerEnabled(serverName) {
+		return false
+	}
+
+	// Check if it's in the disabled list
+	if c.DisabledMcpServers != nil {
+		if serverConfig, exists := c.DisabledMcpServers[serverName]; exists {
+			// Move from disabled to enabled
+			if c.McpServers == nil {
+				c.McpServers = make(map[string]*McpServer)
+			}
+			c.McpServers[serverName] = serverConfig
+			delete(c.DisabledMcpServers, serverName)
 			return true
 		}
 	}
+
+	// Server not found in disabled list
 	return false
 }
 
-// EnableServer adds a server to the enabled list if not already present
-func (c *Config) EnableServer(serverName string) bool {
-	if c.IsServerEnabled(serverName) {
-		return false // Already enabled
-	}
-	c.EnabledMcpServers = append(c.EnabledMcpServers, serverName)
-	return true
-}
-
-// DisableServer removes a server from the enabled list
+// DisableServer moves a server from mcpServers to disabled list
 func (c *Config) DisableServer(serverName string) bool {
-	for i, name := range c.EnabledMcpServers {
-		if name == serverName {
-			// Remove by creating new slice without this element
-			c.EnabledMcpServers = append(c.EnabledMcpServers[:i], c.EnabledMcpServers[i+1:]...)
-			return true
-		}
+	// Check if server exists in mcpServers
+	if c.McpServers == nil {
+		return false
 	}
-	return false // Not found
+
+	serverConfig, exists := c.McpServers[serverName]
+	if !exists {
+		return false // Server not found
+	}
+
+	// Move to disabled list
+	if c.DisabledMcpServers == nil {
+		c.DisabledMcpServers = make(map[string]*McpServer)
+	}
+	c.DisabledMcpServers[serverName] = serverConfig
+
+	// Remove from active servers
+	delete(c.McpServers, serverName)
+
+	return true
 }
 
 // GetConfigDir returns the config directory path (e.g., ~/.claude or ~/.claude-glm)

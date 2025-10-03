@@ -34,16 +34,13 @@ func GetBackupDir() (string, error) {
 	return backupDir, nil
 }
 
-// CreateBackup creates a timestamped backup of the current config
+// CreateBackup creates a timestamped backup of MCP configuration only
+// (not the entire ~/.claude.json file which can be huge)
 func CreateBackup() error {
-	configPath, err := GetConfigPath()
+	// Read current config
+	cfg, err := ReadConfig()
 	if err != nil {
-		return err
-	}
-
-	// Check if config file exists
-	if _, err := os.Stat(configPath); os.IsNotExist(err) {
-		return nil // No config to backup
+		return fmt.Errorf("failed to read config for backup: %w", err)
 	}
 
 	backupDir, err := GetBackupDir()
@@ -53,12 +50,19 @@ func CreateBackup() error {
 
 	// Generate timestamped backup filename
 	timestamp := time.Now().Format("2006-01-02-150405")
-	backupPath := filepath.Join(backupDir, fmt.Sprintf("settings.local.json.%s.bak", timestamp))
+	backupPath := filepath.Join(backupDir, fmt.Sprintf("mcp-config.%s.json", timestamp))
 
-	// Read current config
-	data, err := os.ReadFile(configPath)
+	// Create minimal backup object with only MCP-related fields
+	backupData := map[string]interface{}{
+		"mcpServers":              cfg.McpServers,
+		"_mcpManagerDisabledServers": cfg.DisabledMcpServers,
+		"timestamp":                  time.Now().Format(time.RFC3339),
+	}
+
+	// Marshal to JSON
+	data, err := json.MarshalIndent(backupData, "", "  ")
 	if err != nil {
-		return fmt.Errorf("failed to read config for backup: %w", err)
+		return fmt.Errorf("failed to marshal backup data: %w", err)
 	}
 
 	// Write backup file
@@ -97,8 +101,8 @@ func ListBackups() ([]Backup, error) {
 			continue
 		}
 
-		// Only process .bak files
-		if !strings.HasSuffix(entry.Name(), ".bak") {
+		// Only process MCP backup files (mcp-config.*.json)
+		if !strings.HasPrefix(entry.Name(), "mcp-config.") || !strings.HasSuffix(entry.Name(), ".json") {
 			continue
 		}
 
@@ -128,16 +132,11 @@ func ListBackups() ([]Backup, error) {
 	return backups, nil
 }
 
-// RestoreBackup restores config from a specific backup file
+// RestoreBackup restores MCP config from a specific backup file
 func RestoreBackup(backupPath string) error {
 	// Verify backup file exists
 	if _, err := os.Stat(backupPath); os.IsNotExist(err) {
 		return fmt.Errorf("backup file does not exist: %s", backupPath)
-	}
-
-	configPath, err := GetConfigPath()
-	if err != nil {
-		return err
 	}
 
 	// Create a backup of current config before restoring (safety!)
@@ -151,23 +150,94 @@ func RestoreBackup(backupPath string) error {
 		return fmt.Errorf("failed to read backup file: %w", err)
 	}
 
-	// Validate it's valid JSON before restoring
-	var config Config
-	if err := json.Unmarshal(data, &config); err != nil {
+	// Parse backup data
+	var backupData map[string]interface{}
+	if err := json.Unmarshal(data, &backupData); err != nil {
 		return fmt.Errorf("backup file contains invalid JSON: %w", err)
 	}
 
-	// Write to config file atomically
-	tempFile := configPath + ".tmp"
-	if err := os.WriteFile(tempFile, data, 0644); err != nil {
-		return fmt.Errorf("failed to write temp file: %w", err)
+	// Read current full config
+	cfg, err := ReadConfig()
+	if err != nil {
+		return fmt.Errorf("failed to read current config: %w", err)
 	}
 
-	if err := os.Rename(tempFile, configPath); err != nil {
-		os.Remove(tempFile)
-		return fmt.Errorf("failed to replace config file: %w", err)
+	// Restore MCP-related fields from backup
+	if mcpServers, ok := backupData["mcpServers"].(map[string]interface{}); ok {
+		// Convert to McpServer map
+		cfg.McpServers = make(map[string]*McpServer)
+		for name, serverData := range mcpServers {
+			serverMap, ok := serverData.(map[string]interface{})
+			if !ok {
+				continue
+			}
+			server := &McpServer{
+				Type:    getStringField(serverMap, "type"),
+				Command: getStringField(serverMap, "command"),
+				Args:    getStringArrayField(serverMap, "args"),
+				Env:     getStringMapField(serverMap, "env"),
+			}
+			cfg.McpServers[name] = server
+		}
 	}
 
+	if disabledServers, ok := backupData["_mcpManagerDisabledServers"].(map[string]interface{}); ok {
+		// Convert to McpServer map
+		cfg.DisabledMcpServers = make(map[string]*McpServer)
+		for name, serverData := range disabledServers {
+			serverMap, ok := serverData.(map[string]interface{})
+			if !ok {
+				continue
+			}
+			server := &McpServer{
+				Type:    getStringField(serverMap, "type"),
+				Command: getStringField(serverMap, "command"),
+				Args:    getStringArrayField(serverMap, "args"),
+				Env:     getStringMapField(serverMap, "env"),
+			}
+			cfg.DisabledMcpServers[name] = server
+		}
+	}
+
+	// Write updated config (preserves all other fields)
+	if err := WriteConfig(cfg); err != nil {
+		return fmt.Errorf("failed to write restored config: %w", err)
+	}
+
+	return nil
+}
+
+// Helper functions for type conversion from JSON
+func getStringField(m map[string]interface{}, key string) string {
+	if val, ok := m[key].(string); ok {
+		return val
+	}
+	return ""
+}
+
+func getStringArrayField(m map[string]interface{}, key string) []string {
+	if arr, ok := m[key].([]interface{}); ok {
+		result := make([]string, 0, len(arr))
+		for _, item := range arr {
+			if str, ok := item.(string); ok {
+				result = append(result, str)
+			}
+		}
+		return result
+	}
+	return nil
+}
+
+func getStringMapField(m map[string]interface{}, key string) map[string]string {
+	if obj, ok := m[key].(map[string]interface{}); ok {
+		result := make(map[string]string)
+		for k, v := range obj {
+			if str, ok := v.(string); ok {
+				result[k] = str
+			}
+		}
+		return result
+	}
 	return nil
 }
 
@@ -193,18 +263,15 @@ func CleanupOldBackups(keepCount int) error {
 }
 
 // ParseBackupTimestamp extracts the timestamp from a backup filename
-// Expected format: settings.local.json.YYYY-MM-DD-HHMMSS.bak
+// Expected format: mcp-config.YYYY-MM-DD-HHMMSS.json
 func ParseBackupTimestamp(filename string) (time.Time, error) {
-	// Remove .bak extension
-	name := strings.TrimSuffix(filename, ".bak")
+	// Remove .json extension
+	name := strings.TrimSuffix(filename, ".json")
 
-	// Extract timestamp part (last component)
-	parts := strings.Split(name, ".")
-	if len(parts) < 2 {
-		return time.Time{}, fmt.Errorf("invalid backup filename format")
-	}
+	// Remove "mcp-config." prefix
+	name = strings.TrimPrefix(name, "mcp-config.")
 
-	timestampStr := parts[len(parts)-1]
+	timestampStr := name
 
 	// Parse timestamp: YYYY-MM-DD-HHMMSS
 	timestamp, err := time.Parse("2006-01-02-150405", timestampStr)

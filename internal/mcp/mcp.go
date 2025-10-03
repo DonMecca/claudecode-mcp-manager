@@ -9,30 +9,38 @@ import (
 	"github.com/donmecca/claudecode-mcp-manager/internal/config"
 )
 
-// ListServers executes `claude mcp list` and returns all configured MCP servers
+// ListServers reads all MCP servers from config (both enabled and disabled)
 func ListServers() (ServerList, error) {
-	// Execute claude mcp list
-	cmd := exec.Command("claude", "mcp", "list")
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		return nil, fmt.Errorf("failed to execute claude mcp list: %w\nOutput: %s", err, string(output))
-	}
-
-	// Parse the output
-	servers, err := parseServerList(string(output))
-	if err != nil {
-		return nil, fmt.Errorf("failed to parse server list: %w", err)
-	}
-
-	// Read config to determine which servers are enabled
+	// Read config to get both enabled and disabled servers
 	cfg, err := config.ReadConfig()
 	if err != nil {
 		return nil, fmt.Errorf("failed to read config: %w", err)
 	}
 
-	// Mark servers as enabled based on config
-	for i := range servers {
-		servers[i].Enabled = cfg.IsServerEnabled(servers[i].Name)
+	var servers ServerList
+
+	// Add all enabled servers from mcpServers
+	for name, serverCfg := range cfg.McpServers {
+		servers = append(servers, MCPServer{
+			Name:      name,
+			Command:   serverCfg.Command,
+			Args:      serverCfg.Args,
+			Enabled:   true, // In mcpServers = enabled
+			Connected: true, // Assume connected (can enhance later with health check)
+			Status:    StatusConnected,
+		})
+	}
+
+	// Add all disabled servers from DisabledMcpServers
+	for name, serverCfg := range cfg.DisabledMcpServers {
+		servers = append(servers, MCPServer{
+			Name:      name,
+			Command:   serverCfg.Command,
+			Args:      serverCfg.Args,
+			Enabled:   false, // In DisabledMcpServers = disabled
+			Connected: false, // Disabled servers are not connected
+			Status:    StatusDisconnected,
+		})
 	}
 
 	return servers, nil

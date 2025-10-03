@@ -150,26 +150,14 @@ func (m Model) viewDelete() string {
 	return m.deleteView.View()
 }
 
-// viewRestore renders the restore from backup view (placeholder)
+// viewRestore renders the restore from backup view
 func (m Model) viewRestore() string {
-	return styles.Dialog.Render("Restore from Backup - Coming soon\n\nPress ESC to go back")
+	return m.restoreView.View()
 }
 
-// viewProfiles renders the profile switcher (placeholder)
+// viewProfiles renders the profile switcher
 func (m Model) viewProfiles() string {
-	s := strings.Builder{}
-	s.WriteString("Available Profiles:\n\n")
-
-	for _, profile := range m.profiles {
-		marker := " "
-		if profile.Active {
-			marker = "▶"
-		}
-		s.WriteString(fmt.Sprintf("%s %s\n", marker, profile.Name))
-	}
-
-	s.WriteString("\nPress ESC to go back")
-	return styles.Dialog.Render(s.String())
+	return m.profileView.View()
 }
 
 // max returns the maximum of two integers

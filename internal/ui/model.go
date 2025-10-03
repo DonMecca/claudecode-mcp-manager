@@ -53,8 +53,10 @@ type Model struct {
 	help      *components.Help
 
 	// View models
-	deleteView views.DeleteModel
-	addView    views.AddModel
+	deleteView  views.DeleteModel
+	addView     views.AddModel
+	restoreView views.RestoreModel
+	profileView views.ProfileModel
 }
 
 // New creates a new Model with initial state
@@ -138,6 +140,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.updateDeleteView(msg)
 		case ViewAdd:
 			return m.updateAddView(msg)
+		case ViewRestore:
+			return m.updateRestoreView(msg)
+		case ViewProfiles:
+			return m.updateProfileView(msg)
 		}
 		return m.handleKeyPress(msg)
 
@@ -237,10 +243,38 @@ func (m Model) handleListKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case key.Matches(msg, m.keys.Restore):
+		// Initialize restore view
+		s := GetStyles()
+		m.restoreView = views.NewRestoreModel(views.RestoreStyles{
+			Dialog:       s.Dialog,
+			Title:        s.DialogTitle,
+			Item:         s.ListItem,
+			ItemSelected: s.ListItemSelected,
+			Timestamp:    s.ServerName,
+			Size:         s.Subtle,
+			Warning:      s.Subtle,
+			Subtle:       s.Subtle,
+			Error:        s.Error,
+		})
 		m.mode = ViewRestore
 		return m, nil
 
 	case key.Matches(msg, m.keys.Profiles):
+		// Initialize profile view
+		s := GetStyles()
+		m.profileView = views.NewProfileModel(views.ProfileStyles{
+			Dialog:       s.Dialog,
+			Title:        s.DialogTitle,
+			Item:         s.ListItem,
+			ItemSelected: s.ListItemSelected,
+			ItemActive:   s.StatusEnabled,
+			ProfileName:  s.ServerName,
+			ProfilePath:  s.ServerCommand,
+			ActiveBadge:  s.StatusConnected,
+			Warning:      s.Subtle,
+			Subtle:       s.Subtle,
+			Error:        s.Error,
+		})
 		m.mode = ViewProfiles
 		return m, nil
 
@@ -354,6 +388,66 @@ func (m Model) updateAddView(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 	// Check if user cancelled
 	if m.addView.IsCancelled() {
+		m.mode = ViewList
+		return m, nil
+	}
+
+	return m, cmd
+}
+
+// updateRestoreView handles updates for the backup restore view
+func (m Model) updateRestoreView(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	var cmd tea.Cmd
+	m.restoreView, cmd = m.restoreView.Update(msg)
+
+	// Check if user confirmed restore
+	if m.restoreView.IsConfirmed() {
+		backup := m.restoreView.GetSelectedBackup()
+		if backup != nil {
+			// Restore the backup
+			err := config.RestoreBackup(backup.Path)
+			if err != nil {
+				m.err = err
+				m.mode = ViewList
+				return m, nil
+			}
+
+			// Refresh server list
+			m.mode = ViewList
+			m.message = "Backup restored successfully"
+			m.messageTimer = 3
+			return m.refreshServers()
+		}
+	}
+
+	// Check if user cancelled
+	if m.restoreView.IsCancelled() {
+		m.mode = ViewList
+		return m, nil
+	}
+
+	return m, cmd
+}
+
+// updateProfileView handles updates for the profile switcher view
+func (m Model) updateProfileView(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	var cmd tea.Cmd
+	m.profileView, cmd = m.profileView.Update(msg)
+
+	// Check if user selected a profile
+	if m.profileView.IsSelected() {
+		profile := m.profileView.GetSelectedProfile()
+		if profile != nil {
+			// Show info message - profile switching requires restart
+			m.mode = ViewList
+			m.message = fmt.Sprintf("Set CLAUDE_CONFIG_DIR=%s and restart", profile.Path)
+			m.messageTimer = 5
+			return m, nil
+		}
+	}
+
+	// Check if user cancelled
+	if m.profileView.IsCancelled() {
 		m.mode = ViewList
 		return m, nil
 	}

@@ -5,7 +5,7 @@ import (
 	"os"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/jamalosman/claudecode-mcp-manager/internal/ui"
+	"github.com/donmecca/claudecode-mcp-manager/internal/ui"
 )
 
 func main() {

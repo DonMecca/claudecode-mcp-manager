@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
-	"github.com/jamalosman/claudecode-mcp-manager/internal/mcp"
+	"github.com/donmecca/claudecode-mcp-manager/internal/mcp"
 )
 
 // View renders the current state of the application

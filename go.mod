@@ -1,4 +1,4 @@
-module github.com/jamalosman/claudecode-mcp-manager
+module github.com/donmecca/claudecode-mcp-manager
 
 go 1.25.0
 

@@ -5,10 +5,10 @@ import (
 
 	"github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/jamalosman/claudecode-mcp-manager/internal/config"
-	"github.com/jamalosman/claudecode-mcp-manager/internal/mcp"
-	"github.com/jamalosman/claudecode-mcp-manager/internal/ui/components"
-	"github.com/jamalosman/claudecode-mcp-manager/internal/ui/views"
+	"github.com/donmecca/claudecode-mcp-manager/internal/config"
+	"github.com/donmecca/claudecode-mcp-manager/internal/mcp"
+	"github.com/donmecca/claudecode-mcp-manager/internal/ui/components"
+	"github.com/donmecca/claudecode-mcp-manager/internal/ui/views"
 )
 
 // ViewMode represents the current view/screen in the TUI

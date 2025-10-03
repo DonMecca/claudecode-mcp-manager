@@ -17,7 +17,7 @@ A beautiful terminal UI for managing Model Context Protocol (MCP) servers in Cla
 ### From Source
 
 ```bash
-git clone https://github.com/jamalosman/claudecode-mcp-manager
+git clone https://github.com/donmecca/claudecode-mcp-manager
 cd claudecode-mcp-manager
 go build -o mcp-manager
 sudo mv mcp-manager /usr/local/bin/
@@ -26,7 +26,7 @@ sudo mv mcp-manager /usr/local/bin/
 ### Using Go Install
 
 ```bash
-go install github.com/jamalosman/claudecode-mcp-manager@latest
+go install github.com/donmecca/claudecode-mcp-manager@latest
 ```
 
 ## Quick Start

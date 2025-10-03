@@ -6,7 +6,7 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/jamalosman/claudecode-mcp-manager/internal/config"
+	"github.com/donmecca/claudecode-mcp-manager/internal/config"
 )
 
 // ListServers executes `claude mcp list` and returns all configured MCP servers

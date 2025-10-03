@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/charmbracelet/lipgloss"
-	"github.com/jamalosman/claudecode-mcp-manager/internal/config"
-	"github.com/jamalosman/claudecode-mcp-manager/internal/mcp"
+	"github.com/donmecca/claudecode-mcp-manager/internal/config"
+	"github.com/donmecca/claudecode-mcp-manager/internal/mcp"
 )
 
 // StatusBarStyles defines styles for the status bar

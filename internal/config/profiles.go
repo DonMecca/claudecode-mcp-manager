@@ -183,7 +183,6 @@ func CreateProfile(name string) (*Profile, error) {
 	}
 
 	// Create empty settings.local.json with default structure
-	configPath := filepath.Join(profilePath, "settings.local.json")
 	defaultConfig := &Config{
 		EnabledMcpServers: []string{},
 	}

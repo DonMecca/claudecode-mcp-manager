@@ -140,15 +140,14 @@ func (m Model) viewHelp() string {
 	return m.help.Render()
 }
 
-// viewAdd renders the add server form (placeholder)
+// viewAdd renders the add server form
 func (m Model) viewAdd() string {
-	return styles.Dialog.Render("Add Server form - Coming soon\n\nPress ESC to go back")
+	return m.addView.View()
 }
 
-// viewDelete renders the delete confirmation dialog (placeholder)
+// viewDelete renders the delete confirmation dialog
 func (m Model) viewDelete() string {
-	msg := fmt.Sprintf("Delete server '%s'?\n\nPress ESC to cancel", m.selectedName)
-	return styles.Dialog.Render(msg)
+	return m.deleteView.View()
 }
 
 // viewRestore renders the restore from backup view (placeholder)

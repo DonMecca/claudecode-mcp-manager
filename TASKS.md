@@ -2,8 +2,8 @@
 
 ## Project Status
 - **Started**: 2025-10-03
-- **Current Phase**: Phase 3 - Main Features
-- **Overall Progress**: 50/89 tasks completed (56%)
+- **Current Phase**: Phase 4 - Advanced Features
+- **Overall Progress**: 65/89 tasks completed (73%)
 
 ## Active Notes
 
@@ -11,13 +11,14 @@
 - ✅ Phase 0 completed successfully!
 - ✅ Phase 1 completed successfully!
 - ✅ Phase 2 completed successfully!
-  - ✅ Core TUI structure complete (model.go, styles.go, keys.go, main.go)
-  - ✅ Main list view complete with navigation and toggle
-  - ✅ Help view implemented
-  - ✅ Components extracted to separate files (statusbar.go, help.go)
-  - ✅ Status bar shows last backup timestamp with relative time
+- ✅ Phase 3 completed successfully!
+  - ✅ Toggle functionality working (already implemented)
+  - ✅ Add MCP form with text inputs and validation
+  - ✅ Delete confirmation dialog with y/n prompt
+  - ✅ All operations create backups automatically
+  - ✅ UI refreshes after add/delete operations
   - ✅ Application builds successfully!
-- Ready to start Phase 3: Main Features (Toggle, Add, Delete functionality)
+- Ready to start Phase 4: Advanced Features (Backup/Restore UI, Profile Switcher, Error Handling)
 
 ### Decisions Made
 - Using Bubble Tea for TUI framework (proven, mature, great docs)
@@ -154,33 +155,40 @@
 
 ## Phase 3: Main Features (15 tasks)
 
-**Status**: ⬜ Not Started
+**Status**: ✅ COMPLETE (15/15 tasks, 100%)
 
-### 3.1 Toggle Functionality - 4 tasks
-- [ ] Implement toggleServer() - add/remove from enabledMcpjsonServers
-- [ ] Create backup before toggle
-- [ ] Update config file atomically
-- [ ] Refresh UI after toggle
+### 3.1 Toggle Functionality - 4 tasks ✅
+- [x] Implement toggleServer() - add/remove from enabledMcpjsonServers (in mcp.go)
+- [x] Create backup before toggle (in ToggleServer)
+- [x] Update config file atomically (via WriteConfig)
+- [x] Refresh UI after toggle (in toggleCurrentServer)
 
-### 3.2 Add MCP Form (`internal/ui/views/add.go`) - 6 tasks
-- [ ] Create AddModel struct with text inputs
-- [ ] Implement form rendering (Name, Command, Args fields)
-- [ ] Handle tab navigation between fields
-- [ ] Handle Enter to submit
-- [ ] Validate inputs before adding
-- [ ] Execute `claude mcp add` and update config
+### 3.2 Add MCP Form (`internal/ui/views/add.go`) - 6 tasks ✅
+- [x] Create AddModel struct with text inputs
+- [x] Implement form rendering (Name, Command, Args fields)
+- [x] Handle tab navigation between fields
+- [x] Handle Enter to submit
+- [x] Validate inputs before adding
+- [x] Execute `claude mcp add` and update config
 
-### 3.3 Delete Confirmation (`internal/ui/views/delete.go`) - 5 tasks
-- [ ] Create DeleteModel struct
-- [ ] Implement confirmation dialog rendering
-- [ ] Handle y/n input
-- [ ] Execute `claude mcp remove` on confirm
-- [ ] Update config and refresh UI
+### 3.3 Delete Confirmation (`internal/ui/views/delete.go`) - 5 tasks ✅
+- [x] Create DeleteModel struct
+- [x] Implement confirmation dialog rendering
+- [x] Handle y/n input
+- [x] Execute `claude mcp remove` on confirm
+- [x] Update config and refresh UI
 
 **Phase 3 Notes:**
-[Will be filled as work progresses]
+- Toggle functionality was already implemented in Phase 2 (toggleCurrentServer in model.go, ToggleServer in mcp.go)
+- Created internal/ui/views/ directory for view components
+- Implemented AddModel with text inputs using Bubbles textinput component
+- Form supports tab navigation, validation, and submission
+- Implemented DeleteModel with y/n confirmation
+- Both views properly integrate with main Model update loop
+- All operations create backups and refresh UI automatically
+- Application builds successfully
 
-**Phase 3 Completion**: --
+**Phase 3 Completion**: 2025-10-03
 
 ---
 
@@ -275,7 +283,18 @@
 - ✅ Extracted StatusBar component with stats and last backup time
 - ✅ Extracted Help component for reusable help screen
 - ✅ All 18 Phase 2 tasks completed
-- ✅ Committed to Git (commits 23572da, upcoming)
+- ✅ Committed to Git (commits 23572da, 15d6691)
+
+### Phase 3 (Completed 2025-10-03)
+- ✅ Toggle functionality (already implemented in Phase 2)
+- ✅ Created internal/ui/views/ directory structure
+- ✅ Implemented AddModel with text inputs (Bubbles textinput)
+- ✅ Form validation and tab navigation
+- ✅ Implemented DeleteModel with y/n confirmation
+- ✅ Integrated views with main Model update loop
+- ✅ All operations create backups and refresh UI automatically
+- ✅ All 15 Phase 3 tasks completed
+- ✅ Committed to Git (upcoming)
 
 ---
 
@@ -297,12 +316,12 @@ _None currently_
 - Phase 0: 8/8 tasks (100%) ✅
 - Phase 1: 24/24 tasks (100%) ✅
 - Phase 2: 18/18 tasks (100%) ✅
-- Phase 3: 0/15 tasks (0%) ⏳
-- Phase 4: 0/15 tasks (0%)
+- Phase 3: 15/15 tasks (100%) ✅
+- Phase 4: 0/15 tasks (0%) ⏳
 - Phase 5: 0/10 tasks (0%)
 
 ### Overall
-**50/89 tasks completed (56%)**
+**65/89 tasks completed (73%)**
 
 ---
 

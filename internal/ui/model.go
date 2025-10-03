@@ -8,6 +8,7 @@ import (
 	"github.com/jamalosman/claudecode-mcp-manager/internal/config"
 	"github.com/jamalosman/claudecode-mcp-manager/internal/mcp"
 	"github.com/jamalosman/claudecode-mcp-manager/internal/ui/components"
+	"github.com/jamalosman/claudecode-mcp-manager/internal/ui/views"
 )
 
 // ViewMode represents the current view/screen in the TUI
@@ -50,6 +51,10 @@ type Model struct {
 	// Components
 	statusBar *components.StatusBar
 	help      *components.Help
+
+	// View models
+	deleteView views.DeleteModel
+	addView    views.AddModel
 }
 
 // New creates a new Model with initial state
@@ -127,6 +132,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case tea.KeyMsg:
+		// Handle view-specific updates first
+		switch m.mode {
+		case ViewDelete:
+			return m.updateDeleteView(msg)
+		case ViewAdd:
+			return m.updateAddView(msg)
+		}
 		return m.handleKeyPress(msg)
 
 	case errorMsg:
@@ -189,12 +201,37 @@ func (m Model) handleListKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.toggleCurrentServer()
 
 	case key.Matches(msg, m.keys.Add):
+		// Initialize add view
+		s := GetStyles()
+		m.addView = views.NewAddModel(views.AddStyles{
+			Dialog:       s.Dialog,
+			Title:        s.DialogTitle,
+			Label:        s.ServerName,
+			Input:        s.Subtle,
+			InputFocused: s.StatusEnabled,
+			Button:       s.DialogButton,
+			ButtonActive: s.StatusEnabled,
+			Error:        s.Error,
+			Subtle:       s.Subtle,
+		})
 		m.mode = ViewAdd
 		return m, nil
 
 	case key.Matches(msg, m.keys.Delete):
 		if len(m.servers) > 0 {
 			m.selectedName = m.servers[m.cursor].Name
+			// Initialize delete view
+			s := GetStyles()
+			m.deleteView = views.NewDeleteModel(m.selectedName, views.DeleteStyles{
+				Dialog:     s.Dialog,
+				Title:      s.DialogTitle,
+				ServerName: s.ServerName,
+				Warning:    s.Subtle,
+				Button:     s.DialogButton,
+				ButtonYes:  s.Error,
+				ButtonNo:   s.StatusEnabled,
+				Subtle:     s.Subtle,
+			})
 			m.mode = ViewDelete
 		}
 		return m, nil
@@ -260,6 +297,68 @@ func (m Model) refreshServers() (tea.Model, tea.Cmd) {
 	return m, func() tea.Msg {
 		return successMsg{"Server list refreshed"}
 	}
+}
+
+// updateDeleteView handles updates for the delete confirmation view
+func (m Model) updateDeleteView(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	var cmd tea.Cmd
+	m.deleteView, cmd = m.deleteView.Update(msg)
+
+	// Check if user confirmed deletion
+	if m.deleteView.IsConfirmed() {
+		// Delete the server
+		err := mcp.RemoveServer(m.selectedName)
+		if err != nil {
+			m.err = err
+			m.mode = ViewList
+			return m, nil
+		}
+
+		// Refresh server list
+		m.mode = ViewList
+		return m.refreshServers()
+	}
+
+	// Check if user cancelled
+	if m.deleteView.IsCancelled() {
+		m.mode = ViewList
+		return m, nil
+	}
+
+	return m, cmd
+}
+
+// updateAddView handles updates for the add server form view
+func (m Model) updateAddView(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	var cmd tea.Cmd
+	m.addView, cmd = m.addView.Update(msg)
+
+	// Check if user submitted the form
+	if m.addView.IsSubmitted() {
+		// Add the server
+		name := m.addView.GetName()
+		command := m.addView.GetCommand()
+		args := m.addView.GetArgs()
+
+		err := mcp.AddServer(name, command, args)
+		if err != nil {
+			m.err = err
+			m.mode = ViewList
+			return m, nil
+		}
+
+		// Refresh server list
+		m.mode = ViewList
+		return m.refreshServers()
+	}
+
+	// Check if user cancelled
+	if m.addView.IsCancelled() {
+		m.mode = ViewList
+		return m, nil
+	}
+
+	return m, cmd
 }
 
 // errorMsg is sent when an error occurs

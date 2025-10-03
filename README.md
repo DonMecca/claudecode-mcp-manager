@@ -31,14 +31,17 @@ go install github.com/donmecca/claudecode-mcp-manager@latest
 ## Quick Start
 
 ```bash
-# Launch the TUI
+# Launch the TUI (default profile)
 mcp-manager
 
-# Use specific profile (e.g., for glm)
-CLAUDE_CONFIG_DIR=~/.claude-glm mcp-manager
-
-# Or with profile flag
+# Launch with specific profile
 mcp-manager --profile glm
+
+# Or switch profiles from within the app:
+# 1. Launch mcp-manager
+# 2. Press 'p' to view profiles
+# 3. Select desired profile and press Enter
+# 4. App will quit and show you the command to switch
 ```
 
 ## Usage
@@ -62,21 +65,27 @@ mcp-manager --profile glm
 Manage different MCP configurations for different Claude Code instances:
 
 ```bash
-# Default Claude Code
-mcp-manager
+# Method 1: Use --profile flag (recommended)
+mcp-manager --profile glm
 
-# GLM instance (uses ~/.claude-glm/)
-export CLAUDE_CONFIG_DIR=~/.claude-glm
-mcp-manager
+# Method 2: Set environment variable
+CLAUDE_CONFIG_DIR=~/.claude-glm mcp-manager
 
-# Or update your glm function in ~/.zshrc:
-glm() {
-    export CLAUDE_CONFIG_DIR="$HOME/.claude-glm"
-    # ... other exports
-    claude "$@"
-    unset CLAUDE_CONFIG_DIR
-}
+# Method 3: Switch from within the app
+# Press 'p', select profile, press Enter
+
+# Profile naming:
+# --profile default → ~/.claude
+# --profile glm     → ~/.claude-glm
+# --profile work    → ~/.claude-work
 ```
+
+**Interactive Profile Switching:**
+1. Press `p` in the app
+2. Navigate to desired profile
+3. Press `Enter`
+4. App quits and shows command: `mcp-manager --profile <name>`
+5. Run that command to switch profiles
 
 ## How It Works
 

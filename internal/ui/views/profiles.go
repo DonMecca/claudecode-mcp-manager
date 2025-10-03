@@ -145,13 +145,13 @@ func (m ProfileModel) View() string {
 
 	profileList := strings.Join(items, "\n")
 
-	// Warning
-	warning := m.styles.Warning.Render(
-		"⚠️  Switching profiles will reload the application.\n" +
-		"You'll need to restart with CLAUDE_CONFIG_DIR set to switch.")
+	// Info message
+	info := m.styles.Warning.Render(
+		"💡 Select a profile and press Enter to switch.\n" +
+		"   The app will show you the command to run.")
 
 	// Help
-	help := m.styles.Subtle.Render("↑/↓ to navigate • Enter to view • ESC to cancel")
+	help := m.styles.Subtle.Render("↑/↓ to navigate • Enter to switch • ESC to cancel")
 
 	// Combine all parts
 	content := lipgloss.JoinVertical(
@@ -160,7 +160,7 @@ func (m ProfileModel) View() string {
 		"",
 		profileList,
 		"",
-		warning,
+		info,
 		"",
 		help,
 	)

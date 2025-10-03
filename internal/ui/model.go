@@ -34,8 +34,10 @@ type Model struct {
 	selectedName string
 
 	// Profile state
-	profile      *config.Profile
-	profiles     []config.Profile
+	profile           *config.Profile
+	profiles          []config.Profile
+	switchProfile     bool   // Flag to indicate profile switch requested
+	switchProfileName string // Profile name to switch to
 
 	// UI state
 	width        int
@@ -438,11 +440,10 @@ func (m Model) updateProfileView(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if m.profileView.IsSelected() {
 		profile := m.profileView.GetSelectedProfile()
 		if profile != nil {
-			// Show info message - profile switching requires restart
-			m.mode = ViewList
-			m.message = fmt.Sprintf("Set CLAUDE_CONFIG_DIR=%s and restart", profile.Path)
-			m.messageTimer = 5
-			return m, nil
+			// Set profile switch flags and quit
+			m.switchProfile = true
+			m.switchProfileName = profile.Name
+			return m, tea.Quit
 		}
 	}
 
@@ -463,4 +464,14 @@ type errorMsg struct {
 // successMsg is sent when an operation succeeds
 type successMsg struct {
 	message string
+}
+
+// ShouldSwitchProfile returns true if a profile switch was requested
+func (m Model) ShouldSwitchProfile() bool {
+	return m.switchProfile
+}
+
+// GetSwitchProfileName returns the name of the profile to switch to
+func (m Model) GetSwitchProfileName() string {
+	return m.switchProfileName
 }

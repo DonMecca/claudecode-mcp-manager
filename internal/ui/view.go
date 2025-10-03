@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jamalosman/claudecode-mcp-manager/internal/mcp"
 )
@@ -131,72 +130,14 @@ func (m Model) renderServerItem(index int, server mcp.MCPServer) string {
 	return styles.ListItem.Render(line)
 }
 
-// renderStatusBar renders the bottom status bar
+// renderStatusBar renders the bottom status bar using the StatusBar component
 func (m Model) renderStatusBar() string {
-	// Calculate stats
-	totalServers := len(m.servers)
-	enabledServers := len(m.servers.EnabledServers())
-	connectedServers := len(m.servers.ConnectedServers())
-
-	// Build status bar sections
-	stats := fmt.Sprintf("Total: %s  Enabled: %s  Connected: %s",
-		styles.StatusBarValue.Render(fmt.Sprintf("%d", totalServers)),
-		styles.StatusBarValue.Render(fmt.Sprintf("%d", enabledServers)),
-		styles.StatusBarValue.Render(fmt.Sprintf("%d", connectedServers)),
-	)
-
-	help := styles.Subtle.Render("Press ? for help")
-
-	// Combine with padding
-	statusBar := lipgloss.JoinHorizontal(
-		lipgloss.Top,
-		stats,
-		strings.Repeat(" ", max(0, m.width-lipgloss.Width(stats)-lipgloss.Width(help)-4)),
-		help,
-	)
-
-	return styles.StatusBar.Render(statusBar)
+	return m.statusBar.Render(m.servers, m.profile, m.width)
 }
 
-// viewHelp renders the help screen
+// viewHelp renders the help screen using the Help component
 func (m Model) viewHelp() string {
-	s := strings.Builder{}
-
-	// Title
-	title := styles.Title.Render("Keyboard Shortcuts")
-	s.WriteString(title)
-	s.WriteString("\n\n")
-
-	// Help sections
-	sections := []struct {
-		title string
-		keys  []key.Binding
-	}{
-		{"Navigation", []key.Binding{m.keys.Up, m.keys.Down}},
-		{"Actions", []key.Binding{m.keys.Toggle, m.keys.Add, m.keys.Delete}},
-		{"Advanced", []key.Binding{m.keys.Restore, m.keys.Profiles, m.keys.Refresh}},
-		{"Global", []key.Binding{m.keys.Help, m.keys.Back, m.keys.Quit}},
-	}
-
-	for _, section := range sections {
-		s.WriteString(styles.ServerName.Render(section.title))
-		s.WriteString("\n")
-
-		for _, kb := range section.keys {
-			keyStr := styles.HelpKey.Render(fmt.Sprintf("  %-15s", kb.Help().Key))
-			descStr := styles.HelpDesc.Render(kb.Help().Desc)
-			s.WriteString(keyStr)
-			s.WriteString(" ")
-			s.WriteString(descStr)
-			s.WriteString("\n")
-		}
-		s.WriteString("\n")
-	}
-
-	s.WriteString(styles.Subtle.Render("Press any key to return"))
-	s.WriteString("\n")
-
-	return styles.Border.Render(s.String())
+	return m.help.Render()
 }
 
 // viewAdd renders the add server form (placeholder)

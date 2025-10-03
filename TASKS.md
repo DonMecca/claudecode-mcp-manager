@@ -2,21 +2,22 @@
 
 ## Project Status
 - **Started**: 2025-10-03
-- **Current Phase**: Phase 2 - TUI Foundation (In Progress - 72%)
-- **Overall Progress**: 45/89 tasks completed (51%)
+- **Current Phase**: Phase 3 - Main Features
+- **Overall Progress**: 50/89 tasks completed (56%)
 
 ## Active Notes
 
 ### Current Work
 - ✅ Phase 0 completed successfully!
 - ✅ Phase 1 completed successfully!
-- ⏳ Phase 2 - 72% complete (13/18 tasks)
-  - ✅ Core TUI structure complete (model.go, styles.go, keys.go)
+- ✅ Phase 2 completed successfully!
+  - ✅ Core TUI structure complete (model.go, styles.go, keys.go, main.go)
   - ✅ Main list view complete with navigation and toggle
   - ✅ Help view implemented
-  - ⏳ Need to extract components to separate files
-  - Application builds successfully!
-- Ready to continue with remaining Phase 2 tasks or move to Phase 3
+  - ✅ Components extracted to separate files (statusbar.go, help.go)
+  - ✅ Status bar shows last backup timestamp with relative time
+  - ✅ Application builds successfully!
+- Ready to start Phase 3: Main Features (Toggle, Add, Delete functionality)
 
 ### Decisions Made
 - Using Bubble Tea for TUI framework (proven, mature, great docs)
@@ -107,7 +108,7 @@
 
 ## Phase 2: TUI Foundation (18 tasks)
 
-**Status**: ⏳ In Progress (13/18 tasks, 72%)
+**Status**: ✅ COMPLETE (18/18 tasks, 100%)
 
 ### 2.1 Core TUI Structure (`internal/ui/`) - 6 tasks ✅
 - [x] Create model.go - define main Model struct
@@ -126,12 +127,12 @@
 - [x] Handle toggle (space) (toggleCurrentServer in model.go)
 - [x] Update model state on toggle (refreshServers in model.go)
 
-### 2.3 Components (`internal/ui/components/`) - 5 tasks
-- [ ] Create statusbar.go - bottom stats bar (partially done in view.go, needs extraction)
-- [ ] Implement renderStats() - total/enabled/running counts (done in renderStatusBar in view.go)
-- [ ] Implement renderLastBackup() - show backup timestamp
-- [ ] Implement renderProfileName() - show active profile (done in viewList in view.go)
-- [ ] Create help.go - keyboard shortcuts overlay (done in viewHelp in view.go)
+### 2.3 Components (`internal/ui/components/`) - 5 tasks ✅
+- [x] Create statusbar.go - bottom stats bar
+- [x] Implement renderStats() - total/enabled/running counts
+- [x] Implement renderLastBackup() - show backup timestamp
+- [x] Implement renderProfileName() - show active profile
+- [x] Create help.go - keyboard shortcuts overlay
 
 **Phase 2 Notes:**
 - Core TUI structure implemented using Bubble Tea framework
@@ -140,11 +141,14 @@
 - Created styles.go with comprehensive Lip Gloss styling (purple/green theme)
 - Created keys.go with vim-style navigation (hjkl + arrow keys)
 - Created main.go entry point - application builds successfully!
-- Most of Phase 2.2 functionality implemented in view.go (not in separate files as planned)
-- Status bar and help are functional, just need extraction to components for better organization
+- Extracted components to separate files:
+  - internal/ui/components/statusbar.go - Status bar with stats, profile name, and last backup time
+  - internal/ui/components/help.go - Help screen with keyboard shortcuts
+- Status bar shows last backup timestamp with relative time formatting (e.g., "5 mins ago")
+- Components are properly integrated into Model and view.go
 - Fixed import issues (json in backup.go, key in view.go and model.go)
 
-**Phase 2 Completion**: In Progress (72% - 13/18 tasks)
+**Phase 2 Completion**: 2025-10-03
 
 ---
 
@@ -261,6 +265,18 @@
 - ✅ All 24 Phase 1 tasks completed
 - ✅ Committed to Git (commit 6789f4b)
 
+### Phase 2 (Completed 2025-10-03)
+- ✅ Implemented core TUI structure with Bubble Tea (model.go)
+- ✅ Created comprehensive styling system with Lip Gloss (styles.go)
+- ✅ Defined vim-style keyboard shortcuts (keys.go)
+- ✅ Created main application entry point (main.go)
+- ✅ Implemented main list view with server display and navigation
+- ✅ Implemented help screen with keyboard shortcuts
+- ✅ Extracted StatusBar component with stats and last backup time
+- ✅ Extracted Help component for reusable help screen
+- ✅ All 18 Phase 2 tasks completed
+- ✅ Committed to Git (commits 23572da, upcoming)
+
 ---
 
 ## Issues & Blockers
@@ -280,13 +296,13 @@ _None currently_
 ### By Phase
 - Phase 0: 8/8 tasks (100%) ✅
 - Phase 1: 24/24 tasks (100%) ✅
-- Phase 2: 13/18 tasks (72%) ⏳
-- Phase 3: 0/15 tasks (0%)
+- Phase 2: 18/18 tasks (100%) ✅
+- Phase 3: 0/15 tasks (0%) ⏳
 - Phase 4: 0/15 tasks (0%)
 - Phase 5: 0/10 tasks (0%)
 
 ### Overall
-**45/89 tasks completed (51%)**
+**50/89 tasks completed (56%)**
 
 ---
 

@@ -7,6 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jamalosman/claudecode-mcp-manager/internal/config"
 	"github.com/jamalosman/claudecode-mcp-manager/internal/mcp"
+	"github.com/jamalosman/claudecode-mcp-manager/internal/ui/components"
 )
 
 // ViewMode represents the current view/screen in the TUI
@@ -45,6 +46,10 @@ type Model struct {
 
 	// Key bindings
 	keys KeyMap
+
+	// Components
+	statusBar *components.StatusBar
+	help      *components.Help
 }
 
 // New creates a new Model with initial state
@@ -67,13 +72,43 @@ func New() (*Model, error) {
 		return nil, fmt.Errorf("failed to list servers: %w", err)
 	}
 
+	// Get styles
+	s := GetStyles()
+
+	// Create components
+	statusBar := components.NewStatusBar(components.StatusBarStyles{
+		Base:  s.StatusBar,
+		Key:   s.StatusBarKey,
+		Value: s.StatusBarValue,
+	})
+
+	// Create help sections
+	keys := DefaultKeyMap()
+	helpSections := []components.HelpSection{
+		{"Navigation", []key.Binding{keys.Up, keys.Down}},
+		{"Actions", []key.Binding{keys.Toggle, keys.Add, keys.Delete}},
+		{"Advanced", []key.Binding{keys.Restore, keys.Profiles, keys.Refresh}},
+		{"Global", []key.Binding{keys.Help, keys.Back, keys.Quit}},
+	}
+
+	help := components.NewHelp(components.HelpStyles{
+		Title:  s.Title,
+		Border: s.Border,
+		Key:    s.HelpKey,
+		Desc:   s.HelpDesc,
+		Name:   s.ServerName,
+		Subtle: s.Subtle,
+	}, helpSections)
+
 	return &Model{
-		mode:     ViewList,
-		servers:  servers,
-		cursor:   0,
-		profile:  profile,
-		profiles: profiles,
-		keys:     DefaultKeyMap(),
+		mode:      ViewList,
+		servers:   servers,
+		cursor:    0,
+		profile:   profile,
+		profiles:  profiles,
+		keys:      keys,
+		statusBar: statusBar,
+		help:      help,
 	}, nil
 }
 

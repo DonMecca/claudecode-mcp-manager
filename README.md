@@ -1,6 +1,5 @@
 # ClaudeCode MCP Manager
 
-<function_calls>
 A beautiful terminal UI for managing Model Context Protocol (MCP) servers in Claude Code.
 
 ## Features
@@ -127,5 +126,5 @@ Built with:
 
 ## Support
 
-- [Issues](https://github.com/jamalosman/claudecode-mcp-manager/issues)
-- [Discussions](https://github.com/jamalosman/claudecode-mcp-manager/discussions)
+- [Issues](https://github.com/donmecca/claudecode-mcp-manager/issues)
+- [Discussions](https://github.com/donmecca/claudecode-mcp-manager/discussions)

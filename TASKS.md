@@ -3,7 +3,7 @@
 ## Project Status
 - **Started**: 2025-10-03
 - **Current Phase**: Phase 5 - Polish & Documentation
-- **Overall Progress**: 80/89 tasks completed (90%)
+- **Overall Progress**: 87/90 tasks completed (97%)
 
 ## Active Notes
 
@@ -13,11 +13,10 @@
 - ✅ Phase 2 completed successfully!
 - ✅ Phase 3 completed successfully!
 - ✅ Phase 4 completed successfully!
-  - ✅ Backup/Restore UI with backup list and navigation
-  - ✅ Profile switcher showing all available profiles
-  - ✅ Comprehensive error handling throughout app
-  - ✅ Application builds successfully!
-- Ready to start Phase 5: Polish & Documentation (Testing, Docs, Build Scripts)
+- ⏳ Phase 5 in progress (7/10 tasks, 70%)
+  - ✅ All documentation complete (5 comprehensive docs files)
+  - ✅ Build and installation scripts created
+  - ⬜ Testing tasks remaining (3 tasks)
 
 ### Decisions Made
 - Using Bubble Tea for TUI framework (proven, mature, great docs)
@@ -234,27 +233,36 @@
 
 ## Phase 5: Polish & Documentation (10 tasks)
 
-**Status**: ⬜ Not Started
+**Status**: ⏳ In Progress (7/10 tasks, 70%)
 
 ### 5.1 Testing - 3 tasks
 - [ ] Test with real `claude` command
 - [ ] Test profile switching (default ↔ glm)
 - [ ] Test backup/restore full cycle
 
-### 5.2 Documentation - 4 tasks
-- [ ] Complete README.md with installation, usage, examples
-- [ ] Write docs/architecture.md
-- [ ] Write docs/development.md
-- [ ] Write docs/user-guide.md
-- [ ] Write docs/profiles.md
+### 5.2 Documentation - 5 tasks ✅
+- [x] Complete README.md with installation, usage, examples
+- [x] Write docs/architecture.md
+- [x] Write docs/development.md
+- [x] Write docs/user-guide.md
+- [x] Write docs/profiles.md
 
 ### 5.3 Build & Distribution - 3 tasks
-- [ ] Create scripts/build.sh for cross-platform builds
-- [ ] Create scripts/install.sh for easy installation
+- [x] Create scripts/build.sh for cross-platform builds
+- [x] Create scripts/install.sh for easy installation
 - [ ] Test binary on macOS
 
 **Phase 5 Notes:**
-[Will be filled as work progresses]
+- Created comprehensive documentation in docs/ directory
+  - docs/architecture.md (300+ lines) - System design and data flow
+  - docs/user-guide.md (500+ lines) - Complete usage guide with examples
+  - docs/development.md (600+ lines) - Development setup and contributing
+  - docs/profiles.md (600+ lines) - Profile management guide
+- Created build and installation scripts in scripts/ directory
+  - scripts/build.sh - Cross-platform build script (macOS, Linux, Windows)
+  - scripts/install.sh - Installation script with multiple options
+- Both scripts made executable and ready for use
+- Remaining: Testing tasks (3 tasks)
 
 **Phase 5 Completion**: --
 
@@ -338,10 +346,10 @@ _None currently_
 - Phase 2: 18/18 tasks (100%) ✅
 - Phase 3: 15/15 tasks (100%) ✅
 - Phase 4: 15/15 tasks (100%) ✅
-- Phase 5: 0/10 tasks (0%) ⏳
+- Phase 5: 7/10 tasks (70%) ⏳
 
 ### Overall
-**80/89 tasks completed (90%)**
+**87/90 tasks completed (97%)**
 
 ---
 

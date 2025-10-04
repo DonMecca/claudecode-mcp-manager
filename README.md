@@ -13,12 +13,36 @@ A beautiful terminal UI for managing Model Context Protocol (MCP) servers in Cla
 
 ## Installation
 
-### From Source
+### Recommended: Using Install Script
+
+```bash
+git clone https://github.com/donmecca/claudecode-mcp-manager
+cd claudecode-mcp-manager
+
+# Build and install to ~/.local/bin (no sudo needed)
+./scripts/install.sh --build --local
+
+# Or install to /usr/local/bin (requires sudo)
+sudo ./scripts/install.sh --build
+```
+
+The install script automatically handles macOS Gatekeeper quarantine removal.
+
+### From Source (Manual)
 
 ```bash
 git clone https://github.com/donmecca/claudecode-mcp-manager
 cd claudecode-mcp-manager
 go build -o mcp-manager
+
+# Install to ~/.local/bin
+cp mcp-manager ~/.local/bin/
+chmod +x ~/.local/bin/mcp-manager
+
+# On macOS: Remove Gatekeeper quarantine
+xattr -d com.apple.quarantine ~/.local/bin/mcp-manager 2>/dev/null || true
+
+# Or install to /usr/local/bin (requires sudo)
 sudo mv mcp-manager /usr/local/bin/
 ```
 
@@ -89,21 +113,27 @@ CLAUDE_CONFIG_DIR=~/.claude-glm mcp-manager
 
 ## How It Works
 
-The manager modifies `~/.claude/settings.local.json` (or your profile-specific path) by updating the `enabledMcpjsonServers` array:
+The manager modifies your Claude Code configuration by managing the `mcpServers` object:
+
+**Default profile:** `~/.claude.json`
+**GLM profile:** `~/.claude-glm/.claude.json`
+**Custom profile:** `~/.claude-<name>/.claude.json`
 
 ```json
 {
-  "enabledMcpjsonServers": [
-    "fetch-mcp",
-    "brave-search",
-    "perplexity-mcp"
-  ]
+  "mcpServers": {
+    "fetch-mcp": { "type": "stdio", "command": "node", "args": [...] },
+    "brave-search": { "type": "stdio", "command": "npx", "args": [...] }
+  },
+  "_mcpManagerDisabledServers": {
+    "context7-mcp": { "type": "stdio", "command": "npx", "args": [...] }
+  }
 }
 ```
 
-**Toggling off** an MCP removes it from the array (saves tokens).
-**Toggling on** adds it back.
-**Deleting** runs `claude mcp remove` to remove it completely.
+**Toggling off** moves an MCP to `_mcpManagerDisabledServers` (saves context tokens).
+**Toggling on** moves it back to `mcpServers`.
+**Deleting** removes the server configuration completely.
 
 ## Development
 
@@ -121,6 +151,23 @@ See [docs/development.md](docs/development.md) for development setup and contrib
 - Go 1.21 or higher
 - Claude Code CLI installed and configured
 - macOS, Linux, or Windows
+
+### macOS Users: Gatekeeper Issue
+
+If you see `[1] killed mcp-manager` when running the binary, macOS Gatekeeper is blocking it.
+
+**Automatic Fix (Recommended):**
+Use the installation script which handles this automatically:
+```bash
+./scripts/install.sh --build --local
+```
+
+**Manual Fix:**
+```bash
+xattr -d com.apple.quarantine ~/.local/bin/mcp-manager
+```
+
+Our build and install scripts now automatically remove the quarantine attribute to prevent this issue.
 
 ## License
 

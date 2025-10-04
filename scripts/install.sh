@@ -159,6 +159,15 @@ build_from_source() {
 
     if [ $? -eq 0 ]; then
         chmod +x "$output_dir/$output_name"
+
+        # Remove macOS Gatekeeper quarantine attribute
+        if [[ "$OSTYPE" == "darwin"* ]]; then
+            if command -v xattr &> /dev/null; then
+                xattr -d com.apple.quarantine "$output_dir/$output_name" 2>/dev/null || true
+                print_success "Removed macOS quarantine attribute"
+            fi
+        fi
+
         print_success "Built $output_name"
         echo "$output_dir/$output_name"
     else
@@ -215,6 +224,14 @@ install_binary() {
     # Copy binary
     cp "$binary_path" "$INSTALL_DIR/$APP_NAME"
     chmod +x "$INSTALL_DIR/$APP_NAME"
+
+    # Remove macOS Gatekeeper quarantine attribute
+    if [[ "$OSTYPE" == "darwin"* ]]; then
+        if command -v xattr &> /dev/null; then
+            xattr -d com.apple.quarantine "$INSTALL_DIR/$APP_NAME" 2>/dev/null || true
+            print_success "Removed macOS quarantine attribute"
+        fi
+    fi
 
     print_success "Installed $APP_NAME to $INSTALL_DIR"
 

@@ -12,6 +12,8 @@ This file provides comprehensive guidance for Claude Code when working on this p
 - Restore configurations from backups
 - Add/remove MCP servers with an intuitive interface
 
+**Important:** This tool modifies `.claude.json` files (not `settings.local.json`) to manage MCPs. Each profile has its own `.claude.json` file with isolated MCP configurations.
+
 ## CRITICAL: Task Tracking System
 
 ### TASKS.md is the Single Source of Truth
@@ -61,7 +63,7 @@ claudecode-mcp-manager/
 ├── go.mod / go.sum             # Go dependencies
 ├── internal/
 │   ├── config/                  # Configuration management
-│   │   ├── config.go            # Settings.local.json operations
+│   │   ├── config.go            # .claude.json operations
 │   │   ├── backup.go            # Backup/restore system
 │   │   └── profiles.go          # Profile management
 │   ├── mcp/                     # MCP integration
@@ -332,10 +334,10 @@ Focus on:
 
 ```go
 // Default profile
-CLAUDE_CONFIG_DIR="" → ~/.claude/settings.local.json
+CLAUDE_CONFIG_DIR="" → ~/.claude.json
 
 // GLM profile
-CLAUDE_CONFIG_DIR=~/.claude-glm → ~/.claude-glm/settings.local.json
+CLAUDE_CONFIG_DIR=~/.claude-glm → ~/.claude-glm/.claude.json
 ```
 
 ### Profile Discovery

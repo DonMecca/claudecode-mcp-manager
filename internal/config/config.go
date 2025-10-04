@@ -33,31 +33,32 @@ type Permissions struct {
 	Deny  []string `json:"deny,omitempty"`
 }
 
-// GetConfigPath returns the path to settings.local.json for the active profile
-// Each profile has its own settings.local.json with its own mcpServers configuration
-// - Default profile: ~/.claude/settings.local.json
-// - GLM profile: ~/.claude-glm/settings.local.json
+// GetConfigPath returns the path to .claude.json for the active profile
+// Each profile has its own .claude.json with its own mcpServers configuration
+// - Default profile: ~/.claude.json (when CLAUDE_CONFIG_DIR not set)
+// - GLM profile: ~/.claude-glm/.claude.json (when CLAUDE_CONFIG_DIR=~/.claude-glm)
 // This ensures complete profile isolation
 func GetConfigPath() (string, error) {
 	configDir := os.Getenv("CLAUDE_CONFIG_DIR")
 	if configDir == "" {
+		// When CLAUDE_CONFIG_DIR is not set, use ~/.claude.json directly
 		home, err := os.UserHomeDir()
 		if err != nil {
 			return "", fmt.Errorf("failed to get home directory: %w", err)
 		}
-		configDir = filepath.Join(home, ".claude")
+		return filepath.Join(home, ".claude.json"), nil
 	}
 
+	// When CLAUDE_CONFIG_DIR is set, use .claude.json within that directory
 	// Ensure config directory exists
 	if err := os.MkdirAll(configDir, 0755); err != nil {
 		return "", fmt.Errorf("failed to create config directory: %w", err)
 	}
 
-	// Each profile has its own settings.local.json
-	return filepath.Join(configDir, "settings.local.json"), nil
+	return filepath.Join(configDir, ".claude.json"), nil
 }
 
-// ReadConfig reads and parses the profile-specific settings.local.json file
+// ReadConfig reads and parses the profile-specific .claude.json file
 func ReadConfig() (*Config, error) {
 	configPath, err := GetConfigPath()
 	if err != nil {

@@ -184,6 +184,14 @@ build_platform() {
             chmod +x "$output_path"
         fi
 
+        # Remove macOS Gatekeeper quarantine on Darwin builds
+        if [ "$goos" = "darwin" ]; then
+            if command -v xattr &> /dev/null; then
+                xattr -d com.apple.quarantine "$output_path" 2>/dev/null || true
+                print_success "Removed macOS quarantine attribute"
+            fi
+        fi
+
         return 0
     else
         print_error "Failed to build for $goos/$goarch"

@@ -14,6 +14,96 @@ This file provides comprehensive guidance for Claude Code when working on this p
 
 **Important:** This tool modifies `.claude.json` files (not `settings.local.json`) to manage MCPs. Each profile has its own `.claude.json` file with isolated MCP configurations.
 
+## CRITICAL: Safe MCP Addition Process
+
+**⚠️ NEVER use `jq` or direct JSON editing to add/modify MCPs in `.claude.json` files!**
+
+### Why Direct Editing is Dangerous
+
+1. **File Bloat**: `.claude.json` files can be 100-200MB (contains conversation history in `projects` field)
+2. **State Corruption**: Can create invalid states where MCPs exist in both enabled AND disabled lists simultaneously
+3. **No Backups**: Bypasses mcp-manager's automatic backup system
+4. **Lost Fields**: Can lose important config fields during merge operations
+5. **No Atomic Writes**: Risk of file corruption if interrupted
+
+### The ONLY Safe Ways to Add MCPs
+
+#### Method 1: Use mcp-manager TUI (Recommended)
+```bash
+# For default profile
+mcp-manager
+
+# For specific profile
+mcp-manager --profile glm
+
+# Then press 'a' to add a new MCP
+```
+
+#### Method 2: Use Claude CLI Commands
+```bash
+# For default profile
+claude mcp add <name> <command> [args...]
+
+# For specific profile
+CLAUDE_CONFIG_DIR=~/.claude-glm claude mcp add <name> <command> [args...]
+```
+
+#### Method 3: Ask User to Use mcp-manager
+
+When a user asks to add an MCP via conversation:
+
+```
+To safely add this MCP, please run:
+mcp-manager --profile <name>
+
+Then press 'a' to add a new MCP and fill in:
+- Name: <mcp-name>
+- Command: npx
+- Args: -y @package/name
+
+This ensures proper backups and atomic writes.
+```
+
+### macOS Gatekeeper Issue
+
+**Problem:** macOS blocks unsigned binaries with `[1] killed mcp-manager`
+
+**Prevention (Built into Scripts):**
+Our `scripts/build.sh` and `scripts/install.sh` automatically handle this:
+
+```bash
+# After building on macOS
+if [ "$OSTYPE" = "darwin"* ]; then
+    xattr -d com.apple.quarantine ./mcp-manager 2>/dev/null || true
+fi
+```
+
+**Manual Fix (if needed):**
+```bash
+xattr -d com.apple.quarantine ~/.local/bin/mcp-manager
+```
+
+**Always test after build:**
+```bash
+./mcp-manager --version
+# If killed, apply quarantine fix above
+```
+
+### Valid MCP States
+
+An MCP can be in ONE of these states:
+
+1. **Enabled**: Exists in `.mcpServers` object only
+2. **Disabled**: Exists in `._mcpManagerDisabledServers` object only
+3. **INVALID**: Being in both lists simultaneously - this breaks mcp-manager!
+
+**Checking for invalid state:**
+```bash
+# These should have NO overlap
+jq '.mcpServers | keys' ~/.claude.json
+jq '._mcpManagerDisabledServers | keys' ~/.claude.json
+```
+
 ## CRITICAL: Task Tracking System
 
 ### TASKS.md is the Single Source of Truth

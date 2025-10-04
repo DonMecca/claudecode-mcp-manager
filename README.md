@@ -145,6 +145,9 @@ See [docs/development.md](docs/development.md) for development setup and contrib
 - [User Guide](docs/user-guide.md) - Detailed usage guide
 - [Profiles Guide](docs/profiles.md) - Profile management and setup
 - [Development](docs/development.md) - Contributing and development setup
+- [Troubleshooting](docs/troubleshooting.md) - Common issues and solutions
+
+See [CLAUDE.md](CLAUDE.md) for critical instructions when working on this project.
 
 ## Requirements
 

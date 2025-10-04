@@ -53,11 +53,139 @@ Before contributing to ClaudeCode MCP Manager, ensure you have:
    ```bash
    # Create test profile directories
    mkdir -p ~/.claude-test
-   cp ~/.claude/settings.local.json ~/.claude-test/
+   cp ~/.claude/.claude.json ~/.claude-test/
 
    # Run with test profile
    CLAUDE_CONFIG_DIR=~/.claude-test ./mcp-manager
    ```
+
+## CRITICAL: Development Best Practices
+
+### Lessons Learned from Production Issues
+
+**⚠️ NEVER use `jq` or direct JSON editing to modify `.claude.json` files!**
+
+#### Why This is Critical
+
+1. **File Size**: `.claude.json` files can be 100-200MB (contains conversation history in `projects` field)
+2. **State Corruption**: Direct editing can create invalid states where MCPs exist in both enabled AND disabled lists simultaneously
+3. **Lost Backups**: Bypasses mcp-manager's automatic backup system
+4. **Field Loss**: Can lose important config fields during merge operations
+5. **No Atomic Writes**: Risk of corruption if interrupted
+
+#### The Safe Way
+
+**Always use the internal `config` package:**
+
+```go
+import "github.com/donmecca/claudecode-mcp-manager/internal/config"
+
+// Create backup first
+config.CreateBackup()
+
+// Read config (preserves all fields via RawData)
+cfg, err := config.ReadConfig()
+
+// Modify only MCP fields
+cfg.McpServers["new-mcp"] = &config.McpServer{
+    Type: "stdio",
+    Command: "npx",
+    Args: []string{"-y", "package"},
+}
+
+// Write atomically (temp file + rename)
+config.WriteConfig(cfg)
+```
+
+**The config package provides:**
+- ✅ Automatic backups before changes
+- ✅ Atomic writes (temp file + rename)
+- ✅ Field preservation via RawData map
+- ✅ Validation and error handling
+- ✅ Profile-aware operations
+
+### macOS Development Gotchas
+
+**Gatekeeper Quarantine Issue:**
+
+After building on macOS, the binary may be killed by Gatekeeper:
+```bash
+$ ./mcp-manager
+[1] 12345 killed mcp-manager
+```
+
+**Solution 1: Use build script (automatic)**
+```bash
+./scripts/build.sh --platform darwin
+# Script automatically removes quarantine
+```
+
+**Solution 2: Manual fix**
+```bash
+go build -o mcp-manager
+xattr -d com.apple.quarantine ./mcp-manager
+```
+
+**For install script:**
+```bash
+./scripts/install.sh --build --local
+# Automatically handles quarantine removal
+```
+
+### Testing Changes Safely
+
+1. **Always test with backup profile first:**
+   ```bash
+   # Create test profile
+   mkdir -p ~/.claude-test
+   cp ~/.claude/.claude.json ~/.claude-test/
+
+   # Test changes
+   CLAUDE_CONFIG_DIR=~/.claude-test go run main.go
+   ```
+
+2. **Verify no corruption:**
+   ```bash
+   # Check for duplicates
+   jq '.mcpServers | keys' ~/.claude-test/.claude.json > /tmp/enabled
+   jq '._mcpManagerDisabledServers | keys' ~/.claude-test/.claude.json > /tmp/disabled
+   comm -12 <(sort /tmp/enabled) <(sort /tmp/disabled)
+   # Should output nothing
+   ```
+
+3. **Validate JSON integrity:**
+   ```bash
+   jq empty ~/.claude-test/.claude.json && echo "✓ Valid" || echo "✗ Invalid"
+   ```
+
+### Config File Architecture
+
+**What Claude Code Actually Uses:**
+
+- Default profile: `~/.claude.json` (NOT `settings.local.json`)
+- GLM profile: `~/.claude-glm/.claude.json`
+- Custom: `~/.claude-<name>/.claude.json`
+
+**Config Structure:**
+```json
+{
+  "mcpServers": {
+    "enabled-mcp": { "type": "stdio", "command": "...", "args": [...] }
+  },
+  "_mcpManagerDisabledServers": {
+    "disabled-mcp": { "type": "stdio", "command": "...", "args": [...] }
+  },
+  "projects": { /* 100MB+ of conversation history */ },
+  "userID": "...",
+  "theme": "...",
+  /* 40+ other Claude Code fields */
+}
+```
+
+**Valid States:**
+- ✅ MCP in `mcpServers` only (enabled)
+- ✅ MCP in `_mcpManagerDisabledServers` only (disabled)
+- ❌ MCP in BOTH lists (corrupted state - breaks mcp-manager)
 
 ## Project Structure Deep Dive
 

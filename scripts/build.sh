@@ -184,11 +184,11 @@ build_platform() {
             chmod +x "$output_path"
         fi
 
-        # Remove macOS Gatekeeper quarantine on Darwin builds
+        # Clear ALL macOS extended attributes on Darwin builds (includes quarantine)
         if [ "$goos" = "darwin" ]; then
             if command -v xattr &> /dev/null; then
-                xattr -d com.apple.quarantine "$output_path" 2>/dev/null || true
-                print_success "Removed macOS quarantine attribute"
+                xattr -cr "$output_path" 2>/dev/null || true
+                print_success "Cleared macOS extended attributes"
             fi
         fi
 

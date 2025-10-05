@@ -105,6 +105,18 @@ func ReadConfig() (*Config, error) {
 		config.DisabledMcpServers = make(map[string]*McpServer)
 	}
 
+	// Normalize Type field for all servers (fix for empty type field bug)
+	for _, server := range config.McpServers {
+		if server.Type == "" {
+			server.Type = "stdio"
+		}
+	}
+	for _, server := range config.DisabledMcpServers {
+		if server.Type == "" {
+			server.Type = "stdio"
+		}
+	}
+
 	return &config, nil
 }
 
@@ -193,6 +205,11 @@ func (c *Config) EnableServer(serverName string) bool {
 	// Check if it's in the disabled list
 	if c.DisabledMcpServers != nil {
 		if serverConfig, exists := c.DisabledMcpServers[serverName]; exists {
+			// Ensure Type field is set (fix for empty type field bug)
+			if serverConfig.Type == "" {
+				serverConfig.Type = "stdio"
+			}
+
 			// Move from disabled to enabled
 			if c.McpServers == nil {
 				c.McpServers = make(map[string]*McpServer)
@@ -217,6 +234,11 @@ func (c *Config) DisableServer(serverName string) bool {
 	serverConfig, exists := c.McpServers[serverName]
 	if !exists {
 		return false // Server not found
+	}
+
+	// Ensure Type field is set (fix for empty type field bug)
+	if serverConfig.Type == "" {
+		serverConfig.Type = "stdio"
 	}
 
 	// Move to disabled list

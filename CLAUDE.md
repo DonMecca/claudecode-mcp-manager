@@ -68,6 +68,18 @@ This ensures proper backups and atomic writes.
 
 **Problem:** macOS blocks unsigned binaries with `[1] killed mcp-manager`
 
+**CRITICAL: Check for Running Instances First!**
+
+Before building or modifying the binary, **always** check for running instances:
+
+```bash
+# Check for running instances
+pgrep -fl mcp-manager
+
+# If found, you MUST close all terminal windows running mcp-manager
+# Running instances prevent file modifications and quarantine removal!
+```
+
 **Prevention (Built into Scripts):**
 Our `scripts/build.sh` and `scripts/install.sh` automatically handle this:
 
@@ -78,15 +90,49 @@ if [ "$OSTYPE" = "darwin"* ]; then
 fi
 ```
 
-**Manual Fix (if needed):**
+**Manual Build & Install Process:**
+
 ```bash
-xattr -d com.apple.quarantine ~/.local/bin/mcp-manager
+# 1. Close any running mcp-manager instances first!
+
+# 2. Remove old binary
+rm -f ~/.local/bin/mcp-manager
+
+# 3. Build fresh
+cd /path/to/claudecode-mcp-manager
+go build -o ~/.local/bin/mcp-manager
+
+# 4. Clear ALL extended attributes (this includes quarantine if present)
+xattr -cr ~/.local/bin/mcp-manager
+
+# 5. Set executable permission
+chmod +x ~/.local/bin/mcp-manager
+
+# 6. Verify no quarantine attribute
+xattr -p com.apple.quarantine ~/.local/bin/mcp-manager 2>&1 || echo "✓ Clean"
+
+# 7. Test it works
+mcp-manager --version
 ```
+
+**Understanding macOS Extended Attributes:**
+
+- `com.apple.quarantine` - **THE PROBLEM** - Causes "[1] killed" error
+- `com.apple.provenance` - Harmless metadata, safe to ignore
+- Use `xattr -cr` to clear ALL attributes safely
+
+**If Still Getting Killed:**
+
+1. Verify no running instances: `pgrep -fl mcp-manager`
+2. Check for quarantine: `xattr -p com.apple.quarantine ~/.local/bin/mcp-manager`
+3. If quarantine found: `xattr -d com.apple.quarantine ~/.local/bin/mcp-manager`
+4. Test again: `mcp-manager --version`
 
 **Always test after build:**
 ```bash
-./mcp-manager --version
-# If killed, apply quarantine fix above
+mcp-manager --version
+# Should output: mcp-manager v1.0.1
+# If killed, check for running instances first!
 ```
 
 ### Valid MCP States
@@ -291,10 +337,40 @@ claude mcp list
 
 ### Building the Application
 
+**Quick Development Build:**
 ```bash
 go build -o mcp-manager
 ./mcp-manager
 ```
+
+**Production Build & Install (Recommended):**
+```bash
+# STEP 1: Check for running instances FIRST!
+pgrep -fl mcp-manager
+# If found, close all mcp-manager terminal windows
+
+# STEP 2: Remove old binary
+rm -f ~/.local/bin/mcp-manager
+
+# STEP 3: Build fresh to install location
+go build -o ~/.local/bin/mcp-manager
+
+# STEP 4: Clear extended attributes (removes quarantine)
+xattr -cr ~/.local/bin/mcp-manager
+
+# STEP 5: Ensure executable
+chmod +x ~/.local/bin/mcp-manager
+
+# STEP 6: Verify it works
+mcp-manager --version
+```
+
+**Important Notes:**
+- **Always** check for running instances before rebuilding
+- Running instances prevent file modifications on macOS
+- Use `xattr -cr` to clear ALL extended attributes (safer than `-d`)
+- The `@` symbol in `ls -l` output is normal (just metadata)
+- Only `com.apple.quarantine` attribute causes issues
 
 ### Running Tests
 

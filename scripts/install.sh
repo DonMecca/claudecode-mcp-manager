@@ -82,6 +82,35 @@ EXAMPLES:
 EOF
 }
 
+# Check for running instances of mcp-manager
+check_running_instances() {
+    print_step "Checking for running instances..."
+
+    # Use pgrep to find running instances
+    if command -v pgrep &> /dev/null; then
+        local running_pids
+        running_pids=$(pgrep -fl "$APP_NAME" 2>/dev/null | grep -v "$$" | grep -v "grep" || true)
+
+        if [ -n "$running_pids" ]; then
+            print_error "Found running instances of $APP_NAME:"
+            echo "$running_pids"
+            print_msg "$NC" ""
+            print_msg "$NC" "Please close all $APP_NAME instances before installing/uninstalling."
+            print_msg "$NC" "Running instances prevent file modifications on macOS."
+            print_msg "$NC" ""
+            print_msg "$NC" "To kill all instances:"
+            print_msg "$NC" "  pkill $APP_NAME"
+            return 1
+        else
+            print_success "No running instances found"
+            return 0
+        fi
+    else
+        print_warning "pgrep not available, skipping running instance check"
+        return 0
+    fi
+}
+
 # Detect OS and architecture
 detect_platform() {
     local os
@@ -160,11 +189,11 @@ build_from_source() {
     if [ $? -eq 0 ]; then
         chmod +x "$output_dir/$output_name"
 
-        # Remove macOS Gatekeeper quarantine attribute
+        # Clear ALL macOS extended attributes (includes quarantine)
         if [[ "$OSTYPE" == "darwin"* ]]; then
             if command -v xattr &> /dev/null; then
-                xattr -d com.apple.quarantine "$output_dir/$output_name" 2>/dev/null || true
-                print_success "Removed macOS quarantine attribute"
+                xattr -cr "$output_dir/$output_name" 2>/dev/null || true
+                print_success "Cleared macOS extended attributes"
             fi
         fi
 
@@ -225,19 +254,36 @@ install_binary() {
     cp "$binary_path" "$INSTALL_DIR/$APP_NAME"
     chmod +x "$INSTALL_DIR/$APP_NAME"
 
-    # Remove macOS Gatekeeper quarantine attribute
+    # Clear ALL macOS extended attributes (includes quarantine)
     if [[ "$OSTYPE" == "darwin"* ]]; then
         if command -v xattr &> /dev/null; then
-            xattr -d com.apple.quarantine "$INSTALL_DIR/$APP_NAME" 2>/dev/null || true
-            print_success "Removed macOS quarantine attribute"
+            xattr -cr "$INSTALL_DIR/$APP_NAME" 2>/dev/null || true
+            print_success "Cleared macOS extended attributes"
+
+            # Verify no quarantine attribute remains
+            if xattr -p com.apple.quarantine "$INSTALL_DIR/$APP_NAME" &> /dev/null; then
+                print_warning "Quarantine attribute still present (may cause issues)"
+            fi
         fi
     fi
 
     print_success "Installed $APP_NAME to $INSTALL_DIR"
 
-    # Verify installation
+    # Verify installation in PATH
     if command -v "$APP_NAME" &> /dev/null; then
         print_success "$APP_NAME is now available in your PATH"
+
+        # Test that binary actually runs (critical verification)
+        print_msg "$NC" "Testing binary..."
+        if "$APP_NAME" --version &> /dev/null; then
+            local version_output
+            version_output=$("$APP_NAME" --version 2>&1)
+            print_success "Binary works correctly: $version_output"
+        else
+            print_error "Binary installed but fails to run!"
+            print_msg "$NC" "This may indicate a quarantine or permission issue."
+            print_msg "$NC" "Try manually: xattr -cr $INSTALL_DIR/$APP_NAME"
+        fi
     else
         print_warning "$APP_NAME installed but not found in PATH"
         print_msg "$NC" "Add $INSTALL_DIR to your PATH:"
@@ -371,8 +417,17 @@ main() {
 
     # Handle uninstall
     if [ "$UNINSTALL" = true ]; then
+        # Check for running instances before uninstalling
+        if ! check_running_instances; then
+            exit 1
+        fi
         uninstall_binary
         exit 0
+    fi
+
+    # Check for running instances before installing
+    if ! check_running_instances; then
+        exit 1
     fi
 
     # Build if requested

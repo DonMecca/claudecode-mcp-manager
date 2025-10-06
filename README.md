@@ -2,6 +2,8 @@
 
 A beautiful terminal UI for managing Model Context Protocol (MCP) servers in Claude Code.
 
+> **⚠️ Development Status**: This is an actively developed project that has been tested in limited environments. While the core functionality works, it may contain bugs or edge cases. Use with caution and always keep backups of your Claude configuration files.
+
 ## Features
 
 - 🎨 **Beautiful TUI** - Built with Bubble Tea for a smooth terminal experience

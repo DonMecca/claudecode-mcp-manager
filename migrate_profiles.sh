@@ -25,7 +25,7 @@ echo "Step 1: Extracting MCP config from ~/.claude.json..."
 python3 << 'PYEOF'
 import json
 
-with open('/Users/jamalosman/.claude.json') as f:
+with open('/Users/YOUR_USERNAME/.claude.json') as f:
     global_config = json.load(f)
 
 mcp_data = {

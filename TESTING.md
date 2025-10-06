@@ -11,7 +11,7 @@ $ go build -o mcp-manager
 # Build successful, no errors
 
 $ ls -lh mcp-manager
--rwxr-xr-x@ 1 jamalosman  staff   5.0M Oct  3 14:50 mcp-manager
+-rwxr-xr-x@ 1 user  staff   5.0M Oct  3 14:50 mcp-manager
 
 $ file mcp-manager
 mcp-manager: Mach-O 64-bit executable arm64
@@ -27,8 +27,8 @@ mcp-manager: Mach-O 64-bit executable arm64
 $ claude mcp list
 Checking MCP server health...
 
-fetch-mcp: node /Users/jamalosman/Documents/Cline/MCP/fetch-mcp/dist/index.js - ✓ Connected
-perplexity-mcp: node /Users/jamalosman/Documents/Cline/MCP/perplexity-mcp/build/index.js - ✓ Connected
+fetch-mcp: node /path/to/fetch-mcp/dist/index.js - ✓ Connected
+perplexity-mcp: node /path/to/perplexity-mcp/build/index.js - ✓ Connected
 brave-search: npx -y @modelcontextprotocol/server-brave-search - ✓ Connected
 context7-mcp: npx -y @upstash/context7-mcp@latest - ✓ Connected
 supabase-mcp: npx -y @supabase/mcp-server-supabase@latest --access-token [...] - ✓ Connected
@@ -43,7 +43,7 @@ mcp-playwright: npx -y @executeautomation/playwright-mcp-server - ✓ Connected
 
 ```bash
 $ ls -la ~/.claude/settings.local.json
--rw-r--r--@ 1 jamalosman  staff  1215 Sep 27 20:16 /Users/jamalosman/.claude/settings.local.json
+-rw-r--r--@ 1 user  staff  1215 Sep 27 20:16 /Users/user/.claude/settings.local.json
 ```
 
 Config content:
@@ -70,13 +70,13 @@ Config content:
 
 ```bash
 $ ls -d ~/.claude*
-/Users/jamalosman/.claude
-/Users/jamalosman/.claude-code
-/Users/jamalosman/.claude-code-router
-/Users/jamalosman/.claude-glm
-/Users/jamalosman/.claude-monitor
-/Users/jamalosman/.claude-server-commander
-/Users/jamalosman/.claude-server-commander-logs
+/Users/user/.claude
+/Users/user/.claude-code
+/Users/user/.claude-code-router
+/Users/user/.claude-glm
+/Users/user/.claude-monitor
+/Users/user/.claude-server-commander
+/Users/user/.claude-server-commander-logs
 ```
 
 **Result**: ✅ Multiple profiles discovered (7 directories)
@@ -90,9 +90,9 @@ $ mkdir -p ~/.claude-glm
 $ cp ~/.claude/settings.local.json ~/.claude-glm/
 $ ls -la ~/.claude-glm/
 total 8
-drwxr-xr-x@   3 jamalosman  staff    96 Oct  3 14:52 .
-drwxr-xr-x@ 156 jamalosman  staff  4992 Oct  3 14:52 ..
--rw-r--r--@   1 jamalosman  staff  1215 Oct  3 14:52 settings.local.json
+drwxr-xr-x@   3 user  staff    96 Oct  3 14:52 .
+drwxr-xr-x@ 156 user  staff  4992 Oct  3 14:52 ..
+-rw-r--r--@   1 user  staff  1215 Oct  3 14:52 settings.local.json
 ```
 
 **Result**: ✅ Test profile created successfully

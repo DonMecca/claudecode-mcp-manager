@@ -24,6 +24,8 @@ type McpServer struct {
 	Type    string            `json:"type"`
 	Command string            `json:"command"`
 	Args    []string          `json:"args"`
+	URL     string            `json:"url,omitempty"`
+	Headers map[string]string `json:"headers,omitempty"`
 	Env     map[string]string `json:"env,omitempty"`
 }
 
@@ -59,6 +61,7 @@ func GetConfigPath() (string, error) {
 }
 
 // ReadConfig reads and parses the profile-specific .claude.json file
+// Merges MCPs from both user scope and project scope for comprehensive management
 func ReadConfig() (*Config, error) {
 	configPath, err := GetConfigPath()
 	if err != nil {
@@ -103,6 +106,32 @@ func ReadConfig() (*Config, error) {
 	}
 	if config.DisabledMcpServers == nil {
 		config.DisabledMcpServers = make(map[string]*McpServer)
+	}
+
+	// Merge project-scoped MCPs (added via CLI) with user-scoped MCPs
+	if projects, ok := rawData["projects"].(map[string]interface{}); ok {
+		for _, project := range projects {
+			if projectData, ok := project.(map[string]interface{}); ok {
+				if projectMcpServers, ok := projectData["mcpServers"].(map[string]interface{}); ok {
+					// Convert project MCPs to our format and merge
+					for name, serverData := range projectMcpServers {
+						if serverBytes, err := json.Marshal(serverData); err == nil {
+							var server McpServer
+							if err := json.Unmarshal(serverBytes, &server); err == nil {
+								// Normalize Type field for project-scoped servers
+								if server.Type == "" {
+									server.Type = "stdio"
+								}
+								// Only add if not already present in user scope
+								if _, exists := config.McpServers[name]; !exists {
+									config.McpServers[name] = &server
+								}
+							}
+						}
+					}
+				}
+			}
+		}
 	}
 
 	// Normalize Type field for all servers (fix for empty type field bug)

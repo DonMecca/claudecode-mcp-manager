@@ -9,9 +9,9 @@ import (
 	"github.com/donmecca/claudecode-mcp-manager/internal/config"
 )
 
-// ListServers reads all MCP servers from config (both enabled and disabled)
+// ListServers reads all MCP servers from config (both enabled and disabled, across all scopes)
 func ListServers() (ServerList, error) {
-	// Read config to get both enabled and disabled servers
+	// Read config to get both enabled and disabled servers with cross-scope awareness
 	cfg, err := config.ReadConfig()
 	if err != nil {
 		return nil, fmt.Errorf("failed to read config: %w", err)
@@ -19,27 +19,41 @@ func ListServers() (ServerList, error) {
 
 	var servers ServerList
 
-	// Add all enabled servers from mcpServers
-	for name, serverCfg := range cfg.McpServers {
-		servers = append(servers, MCPServer{
-			Name:      name,
-			Command:   serverCfg.Command,
-			Args:      serverCfg.Args,
-			Enabled:   true, // In mcpServers = enabled
-			Connected: true, // Assume connected (can enhance later with health check)
-			Status:    StatusConnected,
-		})
-	}
+	// Use the new GetAllMcpInfos function to get all MCPs with scope information
+	mcpInfos := cfg.GetAllMcpInfos()
 
-	// Add all disabled servers from DisabledMcpServers
-	for name, serverCfg := range cfg.DisabledMcpServers {
+	for _, info := range mcpInfos {
+		// Determine command representation
+		var command string
+		var args []string
+
+		if info.Type == "http" {
+			command = info.URL
+			args = nil
+		} else {
+			command = info.Command
+			args = info.Args
+		}
+
+		// Determine status based on enabled state
+		var connected bool
+		var status ServerStatus
+
+		if info.IsEnabled {
+			connected = true // Assume connected (can enhance later with health check)
+			status = StatusConnected
+		} else {
+			connected = false // Disabled servers are not connected
+			status = StatusDisconnected
+		}
+
 		servers = append(servers, MCPServer{
-			Name:      name,
-			Command:   serverCfg.Command,
-			Args:      serverCfg.Args,
-			Enabled:   false, // In DisabledMcpServers = disabled
-			Connected: false, // Disabled servers are not connected
-			Status:    StatusDisconnected,
+			Name:      info.Name,
+			Command:   command,
+			Args:      args,
+			Enabled:   info.IsEnabled,
+			Connected: connected,
+			Status:    status,
 		})
 	}
 

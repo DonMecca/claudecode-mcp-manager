@@ -18,7 +18,7 @@ func main() {
 
 	// Show version if requested
 	if *showVersion {
-		fmt.Println("mcp-manager v1.0.2")
+		fmt.Println("mcp-manager v1.0.3")
 		os.Exit(0)
 	}
 

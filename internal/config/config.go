@@ -5,22 +5,26 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // Config represents the Claude Code ~/.claude.json structure
 type Config struct {
-	Permissions             *Permissions          `json:"permissions,omitempty"`
-	EnableAllProjectMcpServers bool               `json:"enableAllProjectMcpServers,omitempty"`
-	EnabledMcpServers       []string              `json:"enabledMcpjsonServers,omitempty"`
-	McpServers              map[string]*McpServer `json:"mcpServers,omitempty"`
+	Permissions                *Permissions          `json:"permissions,omitempty"`
+	EnableAllProjectMcpServers bool                  `json:"enableAllProjectMcpServers,omitempty"`
+	EnabledMcpServers          []string              `json:"enabledMcpjsonServers,omitempty"`
+	McpServers                 map[string]*McpServer `json:"mcpServers,omitempty"`
 	// Our custom field to track disabled servers (for re-enabling later)
-	DisabledMcpServers      map[string]*McpServer `json:"_mcpManagerDisabledServers,omitempty"`
+	DisabledMcpServers map[string]*McpServer `json:"_mcpManagerDisabledServers,omitempty"`
 	// Cache for merged MCP servers (user + project scope)
-	MergedMcpServers        map[string]*McpServer `json:"-"`
+	MergedMcpServers map[string]*McpServer `json:"-"`
 	// Cache for project-scoped MCP servers
-	ProjectMcpServers       map[string]*McpServer `json:"-"`
+	ProjectMcpServers map[string]*McpServer `json:"-"`
+	// Tracks the active project path resolved from the current working directory
+	CurrentProjectPath string `json:"-"`
+	projectKey         string
 	// Other fields are preserved but not used by this tool
-	RawData                 map[string]interface{} `json:"-"`
+	RawData map[string]interface{} `json:"-"`
 }
 
 // McpServer represents an individual MCP server configuration
@@ -133,26 +137,45 @@ func ReadConfig() (*Config, error) {
 	config.MergedMcpServers = make(map[string]*McpServer)
 	config.ProjectMcpServers = make(map[string]*McpServer)
 
-	// Process project-scoped MCPs separately and handle conflicts
+	// Process project-scoped MCPs, but only for the current working directory's scope.
+	// Claude Code resolves the active project by current directory; we mirror that so
+	// the UI reflects what Claude Code shows.
 	if projects, ok := rawData["projects"].(map[string]interface{}); ok {
-		for _, project := range projects {
-			if projectData, ok := project.(map[string]interface{}); ok {
-				if projectMcpServers, ok := projectData["mcpServers"].(map[string]interface{}); ok {
-					// Convert project MCPs to our format
+		wd, _ := os.Getwd()
+		wdClean := filepath.Clean(wd)
+		bestKey := ""
+		bestClean := ""
+		for key := range projects {
+			trimmed := strings.TrimSpace(key)
+			if trimmed == "" {
+				continue
+			}
+			clean := filepath.Clean(trimmed)
+			if clean == "" {
+				continue
+			}
+			if strings.HasPrefix(wdClean, clean) {
+				if len(clean) > len(bestClean) {
+					bestKey = key
+					bestClean = clean
+				}
+			}
+		}
+
+		config.CurrentProjectPath = bestClean
+		config.projectKey = bestKey
+
+		if bestKey != "" {
+			if project, ok := projects[bestKey].(map[string]interface{}); ok {
+				if projectMcpServers, ok := project["mcpServers"].(map[string]interface{}); ok {
 					for name, serverData := range projectMcpServers {
 						if serverBytes, err := json.Marshal(serverData); err == nil {
 							var server McpServer
 							if err := json.Unmarshal(serverBytes, &server); err == nil {
-								// Normalize Type field for project-scoped servers
 								if server.Type == "" {
 									server.Type = "stdio"
 								}
-
-								// Store in project cache with project path info
 								config.ProjectMcpServers[name] = &server
-
-								// Add to merged cache if not already present in user scope
-								// User scope takes precedence
 								if _, exists := config.McpServers[name]; !exists {
 									config.MergedMcpServers[name] = &server
 								}
@@ -465,6 +488,194 @@ func (c *Config) DisableServer(serverName string) bool {
 	delete(c.MergedMcpServers, serverName)
 
 	return true
+}
+
+// MakeServerGlobal moves a server into global scope (user-level configuration).
+// If the server currently exists only in the active project scope, it will be moved there.
+func MakeServerGlobal(serverName string) error {
+	cfg, err := ReadConfig()
+	if err != nil {
+		return err
+	}
+
+	var source *McpServer
+	// Prefer project-scoped definition if present
+	if srv, ok := cfg.ProjectMcpServers[serverName]; ok {
+		source = cloneServer(srv)
+		cfg.removeProjectServer(serverName)
+		delete(cfg.ProjectMcpServers, serverName)
+	}
+
+	// Fall back to disabled servers
+	if source == nil {
+		if srv, ok := cfg.DisabledMcpServers[serverName]; ok {
+			source = cloneServer(srv)
+			delete(cfg.DisabledMcpServers, serverName)
+		}
+	}
+
+	// If already global, nothing to do
+	if source == nil {
+		if _, exists := cfg.McpServers[serverName]; exists {
+			return nil
+		}
+		return fmt.Errorf("server %s not found to make global", serverName)
+	}
+
+	if cfg.McpServers == nil {
+		cfg.McpServers = make(map[string]*McpServer)
+	}
+	cfg.McpServers[serverName] = source
+
+	if err := CreateBackup(); err != nil {
+		return fmt.Errorf("failed to create backup: %w", err)
+	}
+
+	cfg.cleanupConflicts()
+	return WriteConfig(cfg)
+}
+
+// MakeServerProjectLocal moves a server into the active project's scope.
+// The server will be removed from global scope so it only appears in this project.
+func MakeServerProjectLocal(serverName string) error {
+	cfg, err := ReadConfig()
+	if err != nil {
+		return err
+	}
+
+	if cfg.projectKey == "" {
+		return fmt.Errorf("no active project scope detected")
+	}
+
+	var source *McpServer
+	if srv, ok := cfg.McpServers[serverName]; ok {
+		source = cloneServer(srv)
+		delete(cfg.McpServers, serverName)
+	}
+
+	if source == nil {
+		if srv, ok := cfg.DisabledMcpServers[serverName]; ok {
+			source = cloneServer(srv)
+			delete(cfg.DisabledMcpServers, serverName)
+		}
+	}
+
+	if source == nil {
+		if _, ok := cfg.ProjectMcpServers[serverName]; ok {
+			// Already project-scoped
+			return nil
+		}
+		return fmt.Errorf("server %s not found to make project-local", serverName)
+	}
+
+	cfg.addProjectServer(serverName, source)
+	cfg.ProjectMcpServers[serverName] = source
+
+	if err := CreateBackup(); err != nil {
+		return fmt.Errorf("failed to create backup: %w", err)
+	}
+
+	cfg.cleanupConflicts()
+	return WriteConfig(cfg)
+}
+
+func cloneServer(src *McpServer) *McpServer {
+	if src == nil {
+		return nil
+	}
+	clone := *src
+	if src.Args != nil {
+		clone.Args = append([]string{}, src.Args...)
+	}
+	if src.Env != nil {
+		clone.Env = make(map[string]string, len(src.Env))
+		for k, v := range src.Env {
+			clone.Env[k] = v
+		}
+	}
+	if src.Headers != nil {
+		clone.Headers = make(map[string]string, len(src.Headers))
+		for k, v := range src.Headers {
+			clone.Headers[k] = v
+		}
+	}
+	return &clone
+}
+
+func (c *Config) removeProjectServer(name string) {
+	if c.projectKey == "" {
+		return
+	}
+	projects, ok := c.RawData["projects"].(map[string]interface{})
+	if !ok {
+		return
+	}
+	projectData, ok := projects[c.projectKey].(map[string]interface{})
+	if !ok {
+		return
+	}
+	servers, ok := projectData["mcpServers"].(map[string]interface{})
+	if !ok {
+		return
+	}
+	delete(servers, name)
+	if len(servers) == 0 {
+		delete(projectData, "mcpServers")
+	}
+}
+
+func (c *Config) addProjectServer(name string, server *McpServer) {
+	if c.projectKey == "" {
+		return
+	}
+	projects, ok := c.RawData["projects"].(map[string]interface{})
+	if !ok {
+		projects = make(map[string]interface{})
+		c.RawData["projects"] = projects
+	}
+
+	projectData, ok := projects[c.projectKey].(map[string]interface{})
+	if !ok {
+		projectData = make(map[string]interface{})
+		projects[c.projectKey] = projectData
+	}
+
+	servers, ok := projectData["mcpServers"].(map[string]interface{})
+	if !ok {
+		servers = make(map[string]interface{})
+		projectData["mcpServers"] = servers
+	}
+
+	entry := map[string]interface{}{
+		"type":    server.Type,
+		"command": server.Command,
+	}
+	if len(server.Args) > 0 {
+		entry["args"] = toInterfaceSlice(server.Args)
+	}
+	if len(server.Env) > 0 {
+		entry["env"] = toInterfaceMap(server.Env)
+	}
+	if len(server.Headers) > 0 {
+		entry["headers"] = toInterfaceMap(server.Headers)
+	}
+	servers[name] = entry
+}
+
+func toInterfaceSlice(items []string) []interface{} {
+	result := make([]interface{}, len(items))
+	for i, v := range items {
+		result[i] = v
+	}
+	return result
+}
+
+func toInterfaceMap(items map[string]string) map[string]interface{} {
+	result := make(map[string]interface{}, len(items))
+	for k, v := range items {
+		result[k] = v
+	}
+	return result
 }
 
 // GetConfigDir returns the config directory path (e.g., ~/.claude or ~/.claude-glm)

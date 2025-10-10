@@ -2,11 +2,15 @@ package ui
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/donmecca/claudecode-mcp-manager/internal/config"
 	"github.com/donmecca/claudecode-mcp-manager/internal/mcp"
+	"github.com/donmecca/claudecode-mcp-manager/internal/sync"
 	"github.com/donmecca/claudecode-mcp-manager/internal/ui/components"
 	"github.com/donmecca/claudecode-mcp-manager/internal/ui/views"
 )
@@ -38,6 +42,7 @@ type Model struct {
 	profiles          []config.Profile
 	switchProfile     bool   // Flag to indicate profile switch requested
 	switchProfileName string // Profile name to switch to
+	projectPath       string // Active project path for project-scoped MCPs
 
 	// UI state
 	width        int
@@ -75,8 +80,8 @@ func New() (*Model, error) {
 		return nil, fmt.Errorf("failed to list profiles: %w", err)
 	}
 
-	// List all MCP servers
-	servers, err := mcp.ListServers()
+	// List all MCP servers and determine current project path
+	servers, projectPath, err := mcp.ListServers()
 	if err != nil {
 		return nil, fmt.Errorf("failed to list servers: %w", err)
 	}
@@ -96,7 +101,8 @@ func New() (*Model, error) {
 	helpSections := []components.HelpSection{
 		{"Navigation", []key.Binding{keys.Up, keys.Down}},
 		{"Actions", []key.Binding{keys.Toggle, keys.Add, keys.Delete}},
-		{"Advanced", []key.Binding{keys.Restore, keys.Profiles, keys.Refresh}},
+		// Include Sync in Advanced to show in help menu
+		{"Advanced", []key.Binding{keys.Restore, keys.Profiles, keys.Refresh, keys.Sync}},
 		{"Global", []key.Binding{keys.Help, keys.Back, keys.Quit}},
 	}
 
@@ -110,14 +116,15 @@ func New() (*Model, error) {
 	}, helpSections)
 
 	return &Model{
-		mode:      ViewList,
-		servers:   servers,
-		cursor:    0,
-		profile:   profile,
-		profiles:  profiles,
-		keys:      keys,
-		statusBar: statusBar,
-		help:      help,
+		mode:        ViewList,
+		servers:     servers,
+		cursor:      0,
+		profile:     profile,
+		profiles:    profiles,
+		projectPath: projectPath,
+		keys:        keys,
+		statusBar:   statusBar,
+		help:        help,
 	}, nil
 }
 
@@ -157,6 +164,39 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.message = msg.message
 		m.messageTimer = 3 // Show for 3 seconds
 		return m, nil
+
+	case syncCompletedMsg:
+		// Sync completed with changes, refresh server list
+		m.message = fmt.Sprintf("Sync completed: %s", msg.result.Message)
+		m.messageTimer = 5 // Show longer for sync results
+		return m.refreshServers()
+
+	case serversRefreshedMsg:
+		// Server list has been refreshed with new data
+		m.servers = msg.servers
+		if msg.projectPath != "" {
+			m.projectPath = msg.projectPath
+		}
+		// Keep cursor in bounds
+		if m.cursor >= len(m.servers) {
+			m.cursor = len(m.servers) - 1
+		}
+		if m.cursor < 0 {
+			m.cursor = 0
+		}
+		return m, nil
+
+	case scopeChangedMsg:
+		m.servers = msg.servers
+		if msg.projectPath != "" {
+			m.projectPath = msg.projectPath
+		}
+		if idx := m.findServerIndex(msg.selected); idx >= 0 {
+			m.cursor = idx
+		}
+		m.message = msg.message
+		m.messageTimer = 4
+		return m, nil
 	}
 
 	return m, nil
@@ -186,7 +226,7 @@ func (m Model) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.handleListKeys(msg)
 	case ViewHelp:
 		return m.handleHelpKeys(msg)
-	// Add other views as we implement them
+		// Add other views as we implement them
 	}
 
 	return m, nil
@@ -282,6 +322,15 @@ func (m Model) handleListKeys(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 	case key.Matches(msg, m.keys.Refresh):
 		return m.refreshServers()
+
+	case key.Matches(msg, m.keys.Sync):
+		return m.syncConfigurations()
+
+	case key.Matches(msg, m.keys.ScopeGlobal):
+		return m.makeServerGlobal()
+
+	case key.Matches(msg, m.keys.ScopeProject):
+		return m.makeServerProjectLocal()
 	}
 
 	return m, nil
@@ -308,13 +357,94 @@ func (m Model) toggleCurrentServer() (tea.Model, tea.Cmd) {
 		}
 	}
 
-	// Refresh server list
-	return m.refreshServers()
+	// Perform automatic sync after toggle
+	return m, func() tea.Msg {
+		// Try auto-sync but don't fail if it doesn't work
+		if syncErr := sync.AutoSync(); syncErr != nil {
+			// Just log it and continue
+			fmt.Printf("Warning: Auto sync failed: %v\n", syncErr)
+		}
+
+		// Refresh server list
+		servers, projectPath, refreshErr := mcp.ListServers()
+		if refreshErr != nil {
+			return errorMsg{refreshErr}
+		}
+
+		return serversRefreshedMsg{servers: servers, projectPath: projectPath}
+	}
+}
+
+// makeServerGlobal moves the selected server into global scope
+func (m Model) makeServerGlobal() (tea.Model, tea.Cmd) {
+	if len(m.servers) == 0 {
+		return m, nil
+	}
+
+	server := m.servers[m.cursor]
+	if server.Scope == mcp.ScopeGlobal {
+		m.message = fmt.Sprintf("%s is already global", server.Name)
+		m.messageTimer = 3
+		return m, nil
+	}
+
+	return m, func() tea.Msg {
+		if err := mcp.MakeServerGlobal(server.Name); err != nil {
+			return errorMsg{err}
+		}
+
+		servers, projectPath, err := mcp.ListServers()
+		if err != nil {
+			return errorMsg{err}
+		}
+
+		msg := fmt.Sprintf("%s moved to global scope", server.Name)
+		return scopeChangedMsg{
+			servers:     servers,
+			projectPath: projectPath,
+			selected:    server.Name,
+			message:     msg,
+		}
+	}
+}
+
+// makeServerProjectLocal moves the selected server into the current project scope
+func (m Model) makeServerProjectLocal() (tea.Model, tea.Cmd) {
+	if len(m.servers) == 0 {
+		return m, nil
+	}
+
+	server := m.servers[m.cursor]
+	if server.Scope == mcp.ScopeProject {
+		m.message = fmt.Sprintf("%s is already project-local", server.Name)
+		m.messageTimer = 3
+		return m, nil
+	}
+
+	projectName := m.projectDisplayName()
+	return m, func() tea.Msg {
+		if err := mcp.MakeServerProjectLocal(server.Name); err != nil {
+			return errorMsg{err}
+		}
+
+		servers, projectPath, err := mcp.ListServers()
+		if err != nil {
+			return errorMsg{err}
+		}
+
+		msg := fmt.Sprintf("%s limited to project %s", server.Name, projectName)
+		return scopeChangedMsg{
+			servers:     servers,
+			projectPath: projectPath,
+			selected:    server.Name,
+			message:     msg,
+		}
+	}
 }
 
 // refreshServers reloads the server list from the system
 func (m Model) refreshServers() (tea.Model, tea.Cmd) {
-	servers, err := mcp.ListServers()
+	servers, projectPath, err := mcp.ListServers()
 	if err != nil {
 		return m, func() tea.Msg {
 			return errorMsg{err}
@@ -322,6 +452,7 @@ func (m Model) refreshServers() (tea.Model, tea.Cmd) {
 	}
 
 	m.servers = servers
+	m.projectPath = projectPath
 	// Keep cursor in bounds
 	if m.cursor >= len(m.servers) {
 		m.cursor = len(m.servers) - 1
@@ -350,9 +481,23 @@ func (m Model) updateDeleteView(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 
-		// Refresh server list
+		// Perform auto-sync after deleting server
 		m.mode = ViewList
-		return m.refreshServers()
+		return m, func() tea.Msg {
+			// Try auto-sync but don't fail if it doesn't work
+			if syncErr := sync.AutoSync(); syncErr != nil {
+				// Just log it and continue
+				fmt.Printf("Warning: Auto sync failed: %v\n", syncErr)
+			}
+
+			// Refresh server list
+			servers, projectPath, refreshErr := mcp.ListServers()
+			if refreshErr != nil {
+				return errorMsg{refreshErr}
+			}
+
+			return serversRefreshedMsg{servers: servers, projectPath: projectPath}
+		}
 	}
 
 	// Check if user cancelled
@@ -383,9 +528,23 @@ func (m Model) updateAddView(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 
-		// Refresh server list
+		// Perform auto-sync after adding server
 		m.mode = ViewList
-		return m.refreshServers()
+		return m, func() tea.Msg {
+			// Try auto-sync but don't fail if it doesn't work
+			if syncErr := sync.AutoSync(); syncErr != nil {
+				// Just log it and continue
+				fmt.Printf("Warning: Auto sync failed: %v\n", syncErr)
+			}
+
+			// Refresh server list
+			servers, projectPath, refreshErr := mcp.ListServers()
+			if refreshErr != nil {
+				return errorMsg{refreshErr}
+			}
+
+			return serversRefreshedMsg{servers: servers, projectPath: projectPath}
+		}
 	}
 
 	// Check if user cancelled
@@ -464,6 +623,101 @@ type errorMsg struct {
 // successMsg is sent when an operation succeeds
 type successMsg struct {
 	message string
+}
+
+// syncCompletedMsg is sent when sync operation completes with changes
+type syncCompletedMsg struct {
+	result *sync.SyncResult
+}
+
+// serversRefreshedMsg is sent when server list is refreshed with new data
+type serversRefreshedMsg struct {
+	servers     mcp.ServerList
+	projectPath string
+}
+
+// scopeChangedMsg is sent when an MCP server changes scope
+type scopeChangedMsg struct {
+	servers     mcp.ServerList
+	projectPath string
+	selected    string
+	message     string
+}
+
+// findServerIndex returns the index of the server with the given name
+func (m Model) findServerIndex(name string) int {
+	for i, server := range m.servers {
+		if server.Name == name {
+			return i
+		}
+	}
+	return -1
+}
+
+func (m Model) projectDisplayName() string {
+	if m.projectPath == "" {
+		return "current project"
+	}
+	base := filepath.Base(m.projectPath)
+	if base == "" || base == "." || base == string(filepath.Separator) {
+		return m.projectPath
+	}
+	return base
+}
+
+func (m Model) formattedProjectPath() string {
+	if m.projectPath == "" {
+		return ""
+	}
+	path := m.projectPath
+	if home, err := os.UserHomeDir(); err == nil {
+		if strings.HasPrefix(path, home) {
+			path = "~" + strings.TrimPrefix(path, home)
+		}
+	}
+	return path
+}
+
+func (m Model) projectHeaderLine() string {
+	if m.projectPath == "" {
+		return "Project scope: none (showing global MCPs only)"
+	}
+	display := m.projectDisplayName()
+	full := m.formattedProjectPath()
+	if full == "" {
+		return fmt.Sprintf("Project scope: %s", display)
+	}
+	return fmt.Sprintf("Project scope: %s (%s)", display, full)
+}
+
+func (m Model) scopeHeader(scope mcp.Scope) string {
+	switch scope {
+	case mcp.ScopeGlobal:
+		return "Global MCP servers (all projects)"
+	case mcp.ScopeProject:
+		return fmt.Sprintf("Project MCP servers (%s)", m.projectDisplayName())
+	case mcp.ScopeDisabled:
+		return "Disabled MCP servers"
+	default:
+		return string(scope)
+	}
+}
+
+// syncConfigurations performs sync between snapshot and active config
+func (m Model) syncConfigurations() (tea.Model, tea.Cmd) {
+	return m, func() tea.Msg {
+		result, err := sync.SyncFromSnapshotToActive()
+		if err != nil {
+			return errorMsg{fmt.Errorf("sync failed: %w", err)}
+		}
+
+		if result.Synced {
+			return successMsg{result.Message}
+		}
+
+		// If sync made changes, refresh the server list
+		return syncCompletedMsg{result: result}
+	}
 }
 
 // ShouldSwitchProfile returns true if a profile switch was requested

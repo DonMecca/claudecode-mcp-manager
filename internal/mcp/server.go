@@ -12,16 +12,24 @@ type MCPServer struct {
 	Enabled   bool         // Is it in enabledMcpjsonServers?
 	Connected bool         // Is it currently running?
 	Status    ServerStatus // Connection status
+	Scope     Scope        // Source scope (global/project/disabled)
 }
 
 // ServerStatus represents the connection status of an MCP server
 type ServerStatus string
+
+// Scope represents the configuration scope for an MCP
+type Scope string
 
 const (
 	StatusConnected    ServerStatus = "connected"
 	StatusDisconnected ServerStatus = "disconnected"
 	StatusError        ServerStatus = "error"
 	StatusUnknown      ServerStatus = "unknown"
+
+	ScopeGlobal   Scope = "global"
+	ScopeProject  Scope = "project"
+	ScopeDisabled Scope = "disabled"
 )
 
 // String returns the status as a string
@@ -61,6 +69,20 @@ func (s *MCPServer) DisplayStatus() string {
 		return "Connected" // Shouldn't normally happen
 	}
 	return "Stopped"
+}
+
+// Label returns a friendly name for the scope
+func (s Scope) Label() string {
+	switch s {
+	case ScopeGlobal:
+		return "Global"
+	case ScopeProject:
+		return "Project"
+	case ScopeDisabled:
+		return "Disabled"
+	default:
+		return string(s)
+	}
 }
 
 // FullCommand returns the full command line string

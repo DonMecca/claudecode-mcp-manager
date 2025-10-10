@@ -48,12 +48,27 @@ func (m Model) viewList() string {
 		s.WriteString("\n\n")
 	}
 
+	// Project scope information
+	projectLine := m.projectHeaderLine()
+	s.WriteString(styles.Subtle.Render(projectLine))
+	s.WriteString("\n\n")
+
 	// Server list
 	if len(m.servers) == 0 {
 		s.WriteString(styles.Subtle.Render("No MCP servers found"))
 		s.WriteString("\n\n")
 	} else {
+		var lastScope mcp.Scope
 		for i, server := range m.servers {
+			if i == 0 || server.Scope != lastScope {
+				header := m.scopeHeader(server.Scope)
+				if header != "" {
+					s.WriteString(styles.Subtitle.Render(header))
+					s.WriteString("\n")
+				}
+				lastScope = server.Scope
+			}
+
 			s.WriteString(m.renderServerItem(i, server))
 			s.WriteString("\n")
 		}
@@ -104,8 +119,9 @@ func (m Model) renderServerItem(index int, server mcp.MCPServer) string {
 		statusStyle = styles.StatusDisconnected
 	}
 
-	// Server name
-	name := styles.ServerName.Render(server.Name)
+	// Server name with scope tag
+	scopeTag := styles.Subtle.Render(fmt.Sprintf("[%s]", server.Scope.Label()))
+	name := styles.ServerName.Render(server.Name) + " " + scopeTag
 
 	// Command (truncated if too long)
 	command := server.FullCommand()

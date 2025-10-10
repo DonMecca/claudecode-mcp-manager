@@ -10,14 +10,15 @@ import (
 )
 
 // ListServers reads all MCP servers from config (both enabled and disabled, across all scopes)
-func ListServers() (ServerList, error) {
+// and returns them grouped by scope alongside the active project path.
+func ListServers() (ServerList, string, error) {
 	// Read config to get both enabled and disabled servers with cross-scope awareness
 	cfg, err := config.ReadConfig()
 	if err != nil {
-		return nil, fmt.Errorf("failed to read config: %w", err)
+		return nil, "", fmt.Errorf("failed to read config: %w", err)
 	}
 
-	var servers ServerList
+	var globalServers, projectServers, disabledServers ServerList
 
 	// Use the new GetAllMcpInfos function to get all MCPs with scope information
 	mcpInfos := cfg.GetAllMcpInfos()
@@ -47,17 +48,37 @@ func ListServers() (ServerList, error) {
 			status = StatusDisconnected
 		}
 
-		servers = append(servers, MCPServer{
+		server := MCPServer{
 			Name:      info.Name,
 			Command:   command,
 			Args:      args,
 			Enabled:   info.IsEnabled,
 			Connected: connected,
 			Status:    status,
-		})
+		}
+
+		switch info.Scope {
+		case config.ScopeUser:
+			if info.IsEnabled {
+				server.Scope = ScopeGlobal
+				globalServers = append(globalServers, server)
+			} else {
+				server.Scope = ScopeDisabled
+				disabledServers = append(disabledServers, server)
+			}
+		case config.ScopeProject:
+			server.Scope = ScopeProject
+			projectServers = append(projectServers, server)
+		default:
+			server.Scope = Scope(info.Scope)
+			projectServers = append(projectServers, server)
+		}
 	}
 
-	return servers, nil
+	servers := append(globalServers, projectServers...)
+	servers = append(servers, disabledServers...)
+
+	return servers, cfg.CurrentProjectPath, nil
 }
 
 // parseServerList parses the output of `claude mcp list`
@@ -260,4 +281,14 @@ func DisableServer(serverName string) error {
 	}
 
 	return nil
+}
+
+// MakeServerGlobal moves a server into global (user) scope
+func MakeServerGlobal(serverName string) error {
+	return config.MakeServerGlobal(serverName)
+}
+
+// MakeServerProjectLocal moves a server into the current project scope
+func MakeServerProjectLocal(serverName string) error {
+	return config.MakeServerProjectLocal(serverName)
 }

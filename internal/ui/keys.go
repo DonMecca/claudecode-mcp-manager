@@ -11,12 +11,15 @@ type KeyMap struct {
 	Down key.Binding
 
 	// Actions
-	Toggle   key.Binding
-	Add      key.Binding
-	Delete   key.Binding
-	Restore  key.Binding
-	Profiles key.Binding
-	Refresh  key.Binding
+	Toggle       key.Binding
+	Add          key.Binding
+	Delete       key.Binding
+	Restore      key.Binding
+	Profiles     key.Binding
+	Refresh      key.Binding
+	Sync         key.Binding
+	ScopeGlobal  key.Binding
+	ScopeProject key.Binding
 
 	// Global
 	Help key.Binding
@@ -62,6 +65,18 @@ func DefaultKeyMap() KeyMap {
 			key.WithKeys("ctrl+r"),
 			key.WithHelp("ctrl+r", "refresh list"),
 		),
+		Sync: key.NewBinding(
+			key.WithKeys("s"),
+			key.WithHelp("s", "sync configurations"),
+		),
+		ScopeGlobal: key.NewBinding(
+			key.WithKeys("g"),
+			key.WithHelp("g", "make global"),
+		),
+		ScopeProject: key.NewBinding(
+			key.WithKeys("l"),
+			key.WithHelp("l", "make project local"),
+		),
 
 		// Global
 		Help: key.NewBinding(
@@ -87,6 +102,7 @@ func (k KeyMap) ShortHelp() []key.Binding {
 		k.Toggle,
 		k.Add,
 		k.Delete,
+		k.Sync,
 		k.Help,
 		k.Quit,
 	}
@@ -100,7 +116,7 @@ func (k KeyMap) FullHelp() [][]key.Binding {
 		// Actions
 		{k.Toggle, k.Add, k.Delete},
 		// Advanced
-		{k.Restore, k.Profiles, k.Refresh},
+		{k.Restore, k.Profiles, k.Refresh, k.Sync, k.ScopeGlobal, k.ScopeProject},
 		// Global
 		{k.Help, k.Back, k.Quit},
 	}
